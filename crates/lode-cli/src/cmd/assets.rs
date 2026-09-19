@@ -469,9 +469,40 @@ struct AssetScope {
     metadata_path: Utf8PathBuf,
 }
 
+struct TempCheckoutDir(std::path::PathBuf);
+
+impl TempCheckoutDir {
+    fn create() -> lode_core::Result<Self> {
+        let unique = format!(
+            "lode-checkout-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        );
+        let dir = std::env::temp_dir().join(unique);
+        std::fs::create_dir_all(&dir).map_err(|source| LodeError::Io {
+            path: dir.clone(),
+            source,
+        })?;
+        Ok(Self(dir))
+    }
+
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl Drop for TempCheckoutDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 struct SourceCheckout {
     path: Utf8PathBuf,
-    _temp: Option<tempfile::TempDir>,
+    _temp: Option<TempCheckoutDir>,
 }
 
 fn add_assets(
@@ -655,7 +686,7 @@ fn resolve_source(source: &str) -> lode_core::Result<SourceCheckout> {
     }
 
     let url = github_clone_url(source)?;
-    let temp = tempfile::tempdir().map_err(|e| LodeError::Message(e.to_string()))?;
+    let temp = TempCheckoutDir::create()?;
     let checkout = temp.path().join("source");
     let status = Command::new("git")
         .args([
