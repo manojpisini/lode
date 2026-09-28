@@ -3,7 +3,14 @@ use std::{fs, path::PathBuf};
 use camino::{Utf8Path, Utf8PathBuf};
 use serde::{Deserialize, Serialize};
 
-use crate::{check_path, scan_secrets, LodeConfig, LodeError, Result, ValidatedRoot};
+use crate::{
+    check_path,
+    diagnostics::{
+        compute_fingerprint, run_checks, Category, Check, Confidence, DiagReport, DiagStats,
+        Finding, Severity, Verdict,
+    },
+    scan_secrets, ConventionCheck, LodeConfig, LodeError, Result, SecretCheck, ValidatedRoot,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuditReport {
@@ -59,6 +66,74 @@ pub fn load_metrics(path: &Utf8Path) -> Result<AuditReport> {
         source,
     })?;
     serde_json::from_str(&raw).map_err(|error| LodeError::Message(error.to_string()))
+}
+
+pub struct HygieneCheck;
+
+impl Check for HygieneCheck {
+    fn id(&self) -> &'static str {
+        "hygiene"
+    }
+
+    fn version(&self) -> u32 {
+        1
+    }
+
+    fn run(&self, root: &Utf8Path, _config: &LodeConfig) -> Result<DiagReport> {
+        let mut findings = Vec::new();
+        for (file, rule, msg) in [
+            ("LICENSE", "hygiene/license", "missing LICENSE file"),
+            (
+                ".env.example",
+                "hygiene/env-example",
+                "missing .env.example file",
+            ),
+            ("README.md", "hygiene/readme", "missing README.md file"),
+        ] {
+            if !root.join(file).exists() {
+                findings.push(Finding {
+                    fingerprint: compute_fingerprint(rule, file, None),
+                    rule: rule.to_string(),
+                    category: Category::Hygiene,
+                    severity: Severity::Warn,
+                    confidence: Confidence::High,
+                    message: msg.to_string(),
+                    locations: vec![crate::diagnostics::Location {
+                        path: Utf8PathBuf::from(file),
+                        line: None,
+                        column: None,
+                        anchor: None,
+                    }],
+                    evidence: None,
+                    fixes: Vec::new(),
+                    suppressed: false,
+                });
+            }
+        }
+        Ok(DiagReport::new(
+            root.to_path_buf(),
+            "hygiene-v1",
+            findings,
+            DiagStats {
+                files_checked: 3,
+                cached_hits: 0,
+                duration_ms: 0,
+            },
+        ))
+    }
+}
+
+/// Runs convention, secret, and hygiene checks through the unified diagnostics engine.
+pub fn audit_project_report(path: &Utf8Path, config: &LodeConfig) -> Result<DiagReport> {
+    let mut report = run_checks(
+        path,
+        config,
+        &[&ConventionCheck, &SecretCheck, &HygieneCheck],
+    )?;
+    if report.active_count() > 0 {
+        report.verdict = Verdict::Fail;
+    }
+    Ok(report)
 }
 
 #[cfg(test)]
