@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use camino::Utf8PathBuf;
+
 use crate::error::{LodeError, Result};
+use crate::journal::{execute_txn, PlannedOp};
 use crate::template::RenderContext;
 use crate::template_bundle::*;
 
@@ -46,6 +49,8 @@ pub fn apply_manifest(
     dry_run: bool,
 ) -> Result<ApplyReport> {
     let mut report = ApplyReport::default();
+    let mut planned_ops: Vec<PlannedOp> = Vec::new();
+    let mut executable_dests: Vec<std::path::PathBuf> = Vec::new();
 
     // 1. Build render context from variables + values
     let context = build_context(manifest, values, &mut report);
@@ -139,10 +144,10 @@ pub fn apply_manifest(
         }
 
         if !dry_run {
-            if let Err(e) = std::fs::write(&full_path, &rendered) {
-                report.errors.push(format!("write {}: {e}", dest));
-                continue;
-            }
+            planned_ops.push(PlannedOp::Write {
+                path: Utf8PathBuf::from(dest.replace('\\', "/")),
+                contents: rendered.into_bytes(),
+            });
         }
         report.files_written.push(dest);
     }
@@ -207,15 +212,33 @@ pub fn apply_manifest(
         }
 
         if !dry_run {
-            if let Err(e) = std::fs::copy(&source_path, &full_dest) {
-                report.errors.push(format!("copy asset {}: {e}", dest));
-                continue;
-            }
-            if a.executable {
-                set_executable(&full_dest);
+            match std::fs::read(&source_path) {
+                Ok(bytes) => {
+                    planned_ops.push(PlannedOp::Write {
+                        path: Utf8PathBuf::from(dest.replace('\\', "/")),
+                        contents: bytes,
+                    });
+                    if a.executable {
+                        executable_dests.push(full_dest);
+                    }
+                }
+                Err(e) => {
+                    report.errors.push(format!("read asset {}: {e}", a.source));
+                    continue;
+                }
             }
         }
         report.assets_copied.push(dest);
+    }
+
+    if !dry_run && !planned_ops.is_empty() {
+        let target_utf8 = Utf8PathBuf::from_path_buf(target_dir.to_path_buf()).map_err(|p| {
+            LodeError::Message(format!("target path is not valid UTF-8: {}", p.display()))
+        })?;
+        execute_txn(&target_utf8, "template-bundle apply", planned_ops)?;
+        for full_dest in executable_dests {
+            set_executable(&full_dest);
+        }
     }
 
     Ok(report)

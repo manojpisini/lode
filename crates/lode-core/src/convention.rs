@@ -1,9 +1,16 @@
+use std::collections::{BTreeSet, HashMap};
 use std::{fs, path::PathBuf};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use serde::Serialize;
+use walkdir::WalkDir;
 
-use crate::{config::LodeConfig, LodeError, Result, ValidatedRoot};
+use crate::{
+    config::LodeConfig,
+    diagnostics::{sha256_hex, Check, DiagReport, DiagStats, Edit, Finding, Fix, FixSafety},
+    journal::{execute_txn, PlannedOp},
+    LodeError, Result,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ConventionViolation {
@@ -41,32 +48,85 @@ pub fn fix_path(path: &Utf8Path, config: &LodeConfig) -> Result<ConventionReport
     } else {
         path.parent().unwrap_or(path)
     };
-    let root = ValidatedRoot::new(root_path)?;
+    let root_utf8 = root_path.to_path_buf();
     let mut targets = report.violations.clone();
     targets.sort_by_key(|violation| std::cmp::Reverse(violation.path.components().count()));
 
-    for violation in targets {
+    let mut planned_ops = Vec::new();
+    let mut applied_pairs = Vec::new();
+    let mut remaining_violations = Vec::new();
+    let mut claimed_destinations: BTreeSet<String> = BTreeSet::new();
+
+    // Index all source paths so cycles (e.g. a->b, b->a) can be detected
+    let mut source_map: HashMap<String, usize> = HashMap::new();
+    for (idx, v) in targets.iter().enumerate() {
+        if let Ok(rel) = v.path.strip_prefix(root_path) {
+            source_map.insert(rel.as_str().replace('\\', "/"), idx);
+        }
+    }
+
+    for (idx, violation) in targets.iter().enumerate() {
         let Some(parent) = violation.path.parent() else {
+            remaining_violations.push(violation.clone());
             continue;
         };
         let destination = parent.join(&violation.expected_name);
-        if destination == violation.path || destination.exists() {
+        if destination == violation.path {
             continue;
         }
-        let source = violation.path.strip_prefix(root_path).map_err(|_| {
+        let source_rel = violation.path.strip_prefix(root_path).map_err(|_| {
             LodeError::Message(format!(
                 "path is outside convention root: {}",
                 violation.path
             ))
         })?;
-        let target = destination.strip_prefix(root_path).map_err(|_| {
+        let target_rel = destination.strip_prefix(root_path).map_err(|_| {
             LodeError::Message(format!("path is outside convention root: {destination}"))
         })?;
-        root.rename_entry(source, target)?;
-        report.renamed.push((violation.path, destination));
+        let src_key = source_rel.as_str().replace('\\', "/");
+        let dst_key = target_rel.as_str().replace('\\', "/");
+
+        let is_case_only = src_key.eq_ignore_ascii_case(&dst_key) && src_key != dst_key;
+        let is_cycle = source_map.contains_key(&dst_key);
+
+        if claimed_destinations.contains(&dst_key.to_ascii_lowercase())
+            || (!is_case_only && !is_cycle && destination.exists())
+        {
+            remaining_violations.push(violation.clone());
+            continue;
+        }
+
+        claimed_destinations.insert(dst_key.to_ascii_lowercase());
+
+        if is_case_only || is_cycle {
+            let tmp_name = format!(".lode-rename-tmp-{}-{idx}", std::process::id());
+            let tmp_rel = match target_rel.parent() {
+                Some(p) if !p.as_str().is_empty() => p.join(&tmp_name),
+                _ => Utf8PathBuf::from(&tmp_name),
+            };
+            planned_ops.push(PlannedOp::Rename {
+                from: source_rel.to_path_buf(),
+                to: tmp_rel.clone(),
+            });
+            planned_ops.push(PlannedOp::Rename {
+                from: tmp_rel,
+                to: target_rel.to_path_buf(),
+            });
+        } else {
+            planned_ops.push(PlannedOp::Rename {
+                from: source_rel.to_path_buf(),
+                to: target_rel.to_path_buf(),
+            });
+        }
+        applied_pairs.push((violation.path.clone(), destination));
     }
 
-    report.violations.clear();
+    if !planned_ops.is_empty() {
+        execute_txn(&root_utf8, "convention fix", planned_ops)?;
+    }
+
+    report.renamed = applied_pairs;
+    report.violations = remaining_violations;
     Ok(report)
 }
 
@@ -222,6 +282,103 @@ fn should_prune(name: &str) -> bool {
     )
 }
 
+pub struct ConventionCheck;
+
+impl Check for ConventionCheck {
+    fn id(&self) -> &'static str {
+        "convention"
+    }
+
+    fn version(&self) -> u32 {
+        1
+    }
+
+    fn run(&self, root: &Utf8Path, config: &LodeConfig) -> Result<DiagReport> {
+        check_path_report(root, config)
+    }
+}
+
+pub fn check_path_report(path: &Utf8Path, config: &LodeConfig) -> Result<DiagReport> {
+    check_path_report_with_options(path, config, true)
+}
+
+pub fn check_path_report_with_options(
+    path: &Utf8Path,
+    config: &LodeConfig,
+    _use_cache: bool,
+) -> Result<DiagReport> {
+    let started = std::time::Instant::now();
+    let mut checked = 0usize;
+    let mut findings = Vec::new();
+
+    if path.exists() {
+        let walker = WalkDir::new(path.as_std_path())
+            .into_iter()
+            .filter_entry(|entry| {
+                let p = entry.path();
+                if p.is_dir() {
+                    if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
+                        if should_prune(name) || name == ".ruff_cache" {
+                            return false;
+                        }
+                    }
+                    let norm = p.to_string_lossy().replace('\\', "/");
+                    if norm.ends_with("/.lode/journal") || norm.ends_with("/.lode/cache") {
+                        return false;
+                    }
+                }
+                true
+            });
+
+        for entry in walker.flatten() {
+            let entry_path = entry.path();
+            if entry_path == path.as_std_path() {
+                continue;
+            }
+            let Ok(utf8_path) = Utf8PathBuf::from_path_buf(entry_path.to_path_buf()) else {
+                continue;
+            };
+            let Some(name) = utf8_path.file_name() else {
+                continue;
+            };
+            checked += 1;
+            let expected = normalize_name(name, config);
+            if expected != name {
+                let new_path = utf8_path.parent().map(|p| p.join(&expected));
+                let fix = new_path.map(|target| Fix {
+                    safety: FixSafety::Safe,
+                    description: format!("rename to `{expected}`"),
+                    edits: vec![Edit {
+                        path: utf8_path.clone(),
+                        new_path: Some(target),
+                        new_text: None,
+                        expect_digest: None,
+                    }],
+                });
+                findings.push(Finding::convention(
+                    "convention/naming",
+                    utf8_path,
+                    &expected,
+                    fix,
+                ));
+            }
+        }
+    }
+
+    let policy_input = serde_json::to_string(&config.convention).unwrap_or_default();
+    let policy_hash = sha256_hex(policy_input.as_bytes());
+    Ok(DiagReport::new(
+        path.to_path_buf(),
+        policy_hash,
+        findings,
+        DiagStats {
+            files_checked: checked,
+            cached_hits: 0,
+            duration_ms: started.elapsed().as_millis() as u64,
+        },
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,6 +420,44 @@ mod tests {
         assert_eq!(
             fs::read_to_string(root.join("bad_directory/child.txt")).unwrap(),
             "content"
+        );
+    }
+
+    #[test]
+    fn check_path_report_emits_unified_findings_with_safe_fix() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = Utf8PathBuf::from_path_buf(temp.path().to_path_buf()).unwrap();
+        fs::write(root.join("BadName.rs"), "").unwrap();
+
+        let report = ConventionCheck
+            .run(&root, &config::default_config())
+            .unwrap();
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(report.findings[0].rule, "convention/naming");
+        assert_eq!(report.findings[0].fixes.len(), 1);
+        assert_eq!(report.findings[0].fixes[0].safety, FixSafety::Safe);
+    }
+
+    #[test]
+    fn fix_path_keeps_collision_violations_and_handles_case_only_rename() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = Utf8PathBuf::from_path_buf(temp.path().to_path_buf()).unwrap();
+        // Collision: both "Bad File.rs" and "bad_file.rs" -> "bad_file.rs" already exists
+        fs::write(root.join("bad_file.rs"), "existing").unwrap();
+        fs::write(root.join("Bad File.rs"), "colliding").unwrap();
+        // Case-only rename: "UpperCase.rs" -> "upper_case.rs" (actually different name) + "Foo.rs" -> "foo.rs"
+        fs::write(root.join("Foo.rs"), "case-only").unwrap();
+
+        let report = fix_path(&root, &config::default_config()).unwrap();
+        assert_eq!(
+            report.violations.len(),
+            1,
+            "colliding violation must remain"
+        );
+        assert_eq!(report.renamed.len(), 1, "case-only rename should succeed");
+        assert_eq!(
+            fs::read_to_string(root.join("foo.rs")).unwrap(),
+            "case-only"
         );
     }
 }
