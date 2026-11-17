@@ -1,16 +1,18 @@
 #![deny(unsafe_code)]
 
 pub mod cmd;
-pub mod mcpserver;
+pub mod transport;
+#[cfg(feature = "tui")]
+pub mod tui;
+// MCP and LSP protocol handlers live in lode_core::protocol
 
 pub(crate) use cmd::plugin::{read_plugin_install_receipt, read_plugin_security};
 
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeMap, HashMap},
     env, fs, io,
-    io::{IsTerminal, Read},
+    io::IsTerminal,
     process::ExitCode,
-    sync::atomic::{AtomicBool, Ordering},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -24,9 +26,8 @@ use crossterm::{
     terminal::{disable_raw_mode, enable_raw_mode},
 };
 use lode_core::{
-    check_file_integrity, check_path, command_names, default_config,
-    default_lodepack_checksum_algorithm, global_asset_dir, global_dir, list_managed_files,
-    load_global_config, load_metrics, profile_names, recipe_names, redact, scan_secrets,
+    check_file_integrity, check_path, default_config, default_lodepack_checksum_algorithm,
+    global_asset_dir, global_dir, list_managed_files, load_global_config, redact, scan_secrets,
     template_paths, LodeError, LodePack, LodePackFile, LodePackManifest, Process, ValidatedRoot,
 };
 use serde_json::{json, Value};
@@ -237,7 +238,17 @@ fn run() -> lode_core::Result<()> {
             pane,
             refresh: _refresh,
             theme: _theme,
-        } => cmd::serve::serve_impl(no_color, no_live, pane.as_deref())?,
+        } => {
+            #[cfg(feature = "tui")]
+            cmd::serve::serve_impl(no_color, no_live, pane.as_deref())?;
+            #[cfg(not(feature = "tui"))]
+            {
+                let _ = (no_color, no_live, pane);
+                return Err(LodeError::Message(
+                    "lode was built without the `tui` feature".to_string(),
+                ));
+            }
+        }
         Command::Mc { command } => mc_command(&command)?,
         Command::Tauri { command } => tauri_command(&command)?,
         Command::Gha { command, name } => gha_command(&command, name.as_deref())?,
@@ -259,6 +270,12 @@ fn run() -> lode_core::Result<()> {
             dry_run,
             out,
         } => cmd::completions::completions(&shell, install, dry_run, out)?,
+        Command::Undo {
+            txn_id,
+            path,
+            format,
+        } => cmd::journal::undo(txn_id, path, format)?,
+        Command::Journal { command } => cmd::journal::journal(command)?,
         Command::Version => println!("{}", env!("CARGO_PKG_VERSION")),
         Command::External(args) => external_command(args)?,
     }
@@ -424,360 +441,18 @@ pub(crate) fn print_simple_diff(current: &str, default: &str) {
     }
 }
 
-pub(crate) fn mcp_command_names() -> Vec<String> {
-    let mut names = command_names()
-        .iter()
-        .map(|name| (*name).to_string())
-        .collect::<BTreeSet<_>>();
-    for dir in [Utf8PathBuf::from(".lode").join("commands")]
-        .into_iter()
-        .chain(global_asset_dir("commands").ok())
-    {
-        if let Ok(entries) = fs::read_dir(&dir) {
-            for entry in entries.flatten() {
-                let path = Utf8PathBuf::from_path_buf(entry.path());
-                let Ok(path) = path else {
-                    continue;
-                };
-                if path.extension() == Some("toml") {
-                    if let Some(stem) = path.file_stem() {
-                        names.insert(stem.to_string());
-                    }
-                }
-            }
-        }
-    }
-    names.into_iter().collect()
-}
+pub(crate) use transport::mcp::{mcp_prompts, mcp_resources, mcp_tools, run_mcp_stdio};
 
 pub(crate) fn json_pretty(value: &Value) -> lode_core::Result<String> {
     serde_json::to_string_pretty(value).map_err(|error| LodeError::Message(error.to_string()))
 }
 
-pub(crate) fn run_mcp_stdio() -> lode_core::Result<()> {
-    let mut input = String::new();
-    io::stdin()
-        .read_to_string(&mut input)
-        .map_err(|source| LodeError::Io {
-            path: "stdin".into(),
-            source,
-        })?;
-    for line in input.lines().filter(|line| !line.trim().is_empty()) {
-        let request: Value = serde_json::from_str(line)
-            .map_err(|error| LodeError::Message(format!("invalid MCP request: {error}")))?;
-        println!("{}", mcp_handle_request(&request));
-    }
-    Ok(())
-}
-
 pub(crate) fn run_lsp_stdio() -> lode_core::Result<()> {
-    let mut input = String::new();
-    io::stdin()
-        .read_to_string(&mut input)
-        .map_err(|source| LodeError::Io {
-            path: "stdin".into(),
-            source,
-        })?;
-    for line in input.lines().filter(|line| !line.trim().is_empty()) {
-        let request: Value = serde_json::from_str(line)
-            .map_err(|error| LodeError::Message(format!("invalid LSP request: {error}")))?;
-        if let Some(response) = lsp_handle_request(&request) {
-            println!("{response}");
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn lsp_handle_request(request: &Value) -> Option<String> {
-    let method = request
-        .get("method")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    match method {
-        "initialize" => Some(
-            json!({
-                "jsonrpc": "2.0",
-                "id": request.get("id").cloned().unwrap_or(Value::Null),
-                "result": {
-                    "serverInfo": { "name": "lode-lsp", "version": env!("CARGO_PKG_VERSION") },
-                    "capabilities": lsp_capabilities()
-                }
-            })
-            .to_string(),
-        ),
-        "shutdown" => Some(
-            json!({
-                "jsonrpc": "2.0",
-                "id": request.get("id").cloned().unwrap_or(Value::Null),
-                "result": Value::Null
-            })
-            .to_string(),
-        ),
-        "textDocument/didOpen" | "textDocument/didSave" => {
-            let uri = request
-                .pointer("/params/textDocument/uri")
-                .and_then(Value::as_str)
-                .unwrap_or("file:///unknown");
-            let text = request
-                .pointer("/params/textDocument/text")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            Some(
-                json!({
-                    "jsonrpc": "2.0",
-                    "method": "textDocument/publishDiagnostics",
-                    "params": {
-                        "uri": uri,
-                        "diagnostics": lsp_diagnostics(uri, text)
-                    }
-                })
-                .to_string(),
-            )
-        }
-        "initialized" | "exit" => None,
-        _ => Some(
-            json!({
-                "jsonrpc": "2.0",
-                "id": request.get("id").cloned().unwrap_or(Value::Null),
-                "error": { "code": -32601, "message": format!("method not found: {method}") }
-            })
-            .to_string(),
-        ),
-    }
+    transport::lsp::run_lsp_stdio()
 }
 
 pub(crate) fn lsp_capabilities() -> Value {
-    json!({
-        "textDocumentSync": {
-            "openClose": true,
-            "change": 1,
-            "save": { "includeText": true }
-        },
-        "diagnosticProvider": {
-            "interFileDependencies": false,
-            "workspaceDiagnostics": false
-        }
-    })
-}
-
-pub(crate) fn lsp_diagnostics(uri: &str, text: &str) -> Vec<Value> {
-    let mut diagnostics = Vec::new();
-    if should_require_signature(uri)
-        && !text
-            .lines()
-            .take(20)
-            .any(|line| line.contains("@file") || line.contains("@project"))
-    {
-        diagnostics.push(json!({
-            "range": {
-                "start": { "line": 0, "character": 0 },
-                "end": { "line": 0, "character": 1 }
-            },
-            "severity": 3,
-            "source": "lode",
-            "message": "file is missing a lode signature header"
-        }));
-    }
-    for (line_index, line) in text.lines().enumerate() {
-        if line.contains("ghp_") || line.contains("github_pat_") {
-            diagnostics.push(json!({
-                "range": {
-                    "start": { "line": line_index, "character": 0 },
-                    "end": { "line": line_index, "character": line.len() }
-                },
-                "severity": 1,
-                "source": "lode",
-                "message": "possible secret token"
-            }));
-        }
-    }
-    diagnostics
-}
-
-pub(crate) fn should_require_signature(uri: &str) -> bool {
-    ["rs", "ts", "js", "py", "go", "java", "c", "cpp", "h", "hpp"]
-        .iter()
-        .any(|extension| uri.ends_with(&format!(".{extension}")))
-}
-
-static MCP_INITIALIZED: AtomicBool = AtomicBool::new(false);
-
-pub(crate) fn mcp_handle_request(request: &Value) -> String {
-    let method = request["method"].as_str().unwrap_or("");
-    let id = request.get("id").cloned().unwrap_or(json!(null));
-    if method == "initialize" {
-        MCP_INITIALIZED.store(true, Ordering::SeqCst);
-    } else if method != "notifications/initialized" && !MCP_INITIALIZED.load(Ordering::SeqCst) {
-        return json!({"jsonrpc":"2.0","error":{"code":-32000,"message":"not initialized"},"id":id}).to_string();
-    }
-    match method {
-        "tools/list" => json!({"jsonrpc":"2.0","result":mcp_tools(),"id":id}).to_string(),
-        "tools/call" => match mcp_call_tool(request) {
-            Ok(v) => json!({"jsonrpc":"2.0","result":v,"id":id}).to_string(),
-            Err((c, m)) => json!({"jsonrpc":"2.0","error":{"code":c,"message":m},"id":id}).to_string(),
-        },
-        "resources/list" => json!({"jsonrpc":"2.0","result":mcp_resources(),"id":id}).to_string(),
-        "resources/read" => match mcp_read_resource(request) {
-            Ok(v) => json!({"jsonrpc":"2.0","result":v,"id":id}).to_string(),
-            Err((c, m)) => json!({"jsonrpc":"2.0","error":{"code":c,"message":m},"id":id}).to_string(),
-        },
-        "prompts/list" => json!({"jsonrpc":"2.0","result":mcp_prompts(),"id":id}).to_string(),
-        "initialize" => json!({"jsonrpc":"2.0","result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{},"resources":{"listChanged":false},"prompts":{"listChanged":false}},"serverInfo":{"name":"lode","version":env!("CARGO_PKG_VERSION")}},"id":id}).to_string(),
-        _ => mcpserver::handle_request(request).to_string(),
-    }
-}
-
-pub(crate) fn mcp_tools() -> Value {
-    let mut tools: Vec<Value> = mcpserver::tools::register_all_tools().iter().map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.input_schema})).collect();
-    tools.push(json!({"name": "lode_scan_foreign", "description": "Analyse a non-Lode project and return a local adoption/migration report.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string", "description": "Project path to inspect."}},"required": ["path"]}}));
-    tools.push(json!({"name": "lode_profile_list", "description": "List embedded/default profile names.", "inputSchema": {"type": "object", "properties": {}}}));
-    tools.push(json!({"name": "lode_recipe_list", "description": "List embedded/default recipe names.", "inputSchema": {"type": "object", "properties": {}}}));
-    tools.push(json!({"name": "lode_metrics_show", "description": "Return the latest project metrics snapshot if available.", "inputSchema": {"type": "object", "properties": {}}}));
-    for slug in mcp_command_names() {
-        tools.push(json!({"name": format!("lode_custom_{slug}"), "description": format!("Discover local custom command `{slug}`."), "inputSchema": {"type": "object", "properties": {}}}));
-    }
-    json!({"tools": tools})
-}
-
-pub(crate) fn mcp_resources() -> Value {
-    json!({"resources": mcpserver::resources::list_resources()})
-}
-
-pub(crate) fn mcp_prompts() -> Value {
-    json!({"prompts": mcpserver::prompts::list_prompts()})
-}
-
-pub(crate) fn mcp_call_tool(request: &Value) -> std::result::Result<Value, (i64, String)> {
-    let name = request
-        .pointer("/params/name")
-        .and_then(Value::as_str)
-        .ok_or_else(|| (-32602, "missing params.name".to_string()))?;
-    let args = request
-        .pointer("/params/arguments")
-        .cloned()
-        .unwrap_or(json!({}));
-    let is_cli_tool = matches!(
-        name,
-        "lode_scan_foreign"
-            | "lode_profile_list"
-            | "lode_recipe_list"
-            | "lode_metrics_show"
-            | "lode_pkg_audit"
-            | "lode_pkg_outdated"
-            | "lode_pkg_update"
-    );
-    if !name.starts_with("lode_custom_") && !is_cli_tool {
-        let validator = mcpserver::ToolInputValidator::new(&mcpserver::tools::register_all_tools());
-        validator.validate(name, &args).map_err(|e| (-32602, e))?;
-    }
-    let value = match name {
-        "lode_scan_foreign" => {
-            let path = args
-                .get("path")
-                .and_then(Value::as_str)
-                .map(Utf8PathBuf::from)
-                .map(Ok)
-                .unwrap_or_else(current_dir)
-                .map_err(|e| (-32603, e.to_string()))?;
-            serde_json::to_value(scan_foreign_project(&path).map_err(|e| (-32603, e.to_string()))?)
-                .map_err(|e| (-32603, e.to_string()))?
-        }
-        "lode_pkg_outdated" => {
-            let manager = detect_package_manager().unwrap_or_else(|| "unknown".to_string());
-            serde_json::to_value(PackageOperationPlan::new(
-                "outdated",
-                &manager,
-                package_outdated_args(&manager).map_err(|e| (-32603, e.to_string()))?,
-            ))
-            .map_err(|e| (-32603, e.to_string()))?
-        }
-        "lode_pkg_audit" => {
-            let manager = detect_package_manager().unwrap_or_else(|| "unknown".to_string());
-            let fail_on = args.get("fail_on").and_then(Value::as_str);
-            serde_json::to_value(PackageOperationPlan::new(
-                "audit",
-                &manager,
-                package_audit_args(&manager, fail_on).map_err(|e| (-32603, e.to_string()))?,
-            ))
-            .map_err(|e| (-32603, e.to_string()))?
-        }
-        "lode_pkg_update" => {
-            let manager = detect_package_manager().unwrap_or_else(|| "unknown".to_string());
-            let name = args.get("name").and_then(Value::as_str);
-            serde_json::to_value(PackageOperationPlan::new(
-                "update",
-                &manager,
-                package_update_args(&manager, name).map_err(|e| (-32603, e.to_string()))?,
-            ))
-            .map_err(|e| (-32603, e.to_string()))?
-        }
-        "lode_profile_list" => json!(profile_names()),
-        "lode_recipe_list" => json!(recipe_names()),
-        "lode_metrics_show" => {
-            let cwd = current_dir().map_err(|e| (-32603, e.to_string()))?;
-            serde_json::to_value(load_metrics(&cwd).map_err(|e| (-32603, e.to_string()))?)
-                .map_err(|e| (-32603, e.to_string()))?
-        }
-        other if other.starts_with("lode_custom_") => {
-            mcp_custom_command_value(other.trim_start_matches("lode_custom_"))
-                .map_err(|e| (-32603, e.to_string()))?
-        }
-        _ => mcpserver::tools::dispatch_tool(name, &args)
-            .map_err(|e| (-32603, lode_core::redact(&e)))?,
-    };
-    let text = serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string());
-    Ok(json!({"content": [{"type": "text", "text": lode_core::redact(&text)}]}))
-}
-
-pub(crate) fn mcp_read_resource(request: &Value) -> std::result::Result<Value, (i64, String)> {
-    let uri = request
-        .pointer("/params/uri")
-        .and_then(Value::as_str)
-        .ok_or_else(|| (-32602, "missing params.uri".to_string()))?;
-    let text = match uri {
-        "lode://snippets" => serde_json::to_string_pretty(&snippet_inventory())
-            .map_err(|e| (-32603, e.to_string()))?,
-        "lode://project/time" => serde_json::to_string_pretty(&load_time_log().unwrap_or_default())
-            .map_err(|e| (-32603, e.to_string()))?,
-        "lode://project/config" => {
-            toml::to_string_pretty(&load_global_config().unwrap_or_else(|_| default_config()))
-                .map_err(|e| (-32603, e.to_string()))?
-        }
-        "lode://project/conventions" => {
-            let config = load_global_config().unwrap_or_else(|_| default_config());
-            serde_json::to_string_pretty(&config.convention).map_err(|e| (-32603, e.to_string()))?
-        }
-        _ => {
-            let contents =
-                mcpserver::resources::read_resource(uri).map_err(|e| (e.code(), e.to_string()))?;
-            return Ok(json!({"contents": contents}));
-        }
-    };
-    Ok(
-        json!({"contents": [{"uri": uri, "mimeType": if uri == "lode://project/config" { "application/toml" } else { "application/json" }, "text": text}]}),
-    )
-}
-
-pub(crate) fn mcp_custom_command_value(slug: &str) -> lode_core::Result<Value> {
-    safe_relative_path(slug)?;
-    let path = resolve_command_path(slug)?;
-    let raw = fs::read_to_string(&path).map_err(|source| LodeError::Io {
-        path: path.as_str().into(),
-        source,
-    })?;
-    let value: toml::Value =
-        toml::from_str(&raw).map_err(|error| LodeError::Message(error.to_string()))?;
-    Ok(json!({
-        "slug": slug,
-        "path": path,
-        "description": value.get("description").and_then(toml::Value::as_str),
-        "steps": value.get("steps").and_then(toml::Value::as_array).map(|steps| {
-            steps.iter().map(|step| json!({
-                "kind": step.get("kind").and_then(toml::Value::as_str).unwrap_or("shell"),
-                "run": step.get("run").and_then(toml::Value::as_str).unwrap_or_default()
-            })).collect::<Vec<_>>()
-        }).unwrap_or_default()
-    }))
+    lode_core::protocol::lsp::capabilities()
 }
 
 pub(crate) fn snippet_inventory() -> Vec<String> {

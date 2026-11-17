@@ -33,6 +33,7 @@ pub mod handoff;
 pub mod hooks;
 pub mod info;
 pub mod init;
+pub mod journal;
 pub mod license;
 pub mod lock;
 pub mod log;
@@ -57,6 +58,7 @@ pub mod sandbox;
 pub mod scan;
 pub mod secret_vault;
 pub mod self_cmd;
+#[cfg(feature = "tui")]
 pub mod serve;
 pub mod setup;
 pub mod sign;

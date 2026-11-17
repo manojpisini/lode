@@ -3,7 +3,7 @@
 [![crates.io](https://img.shields.io/crates/v/lode-cli.svg)](https://crates.io/crates/lode-cli)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**LODE** — an all-in-one local developer tool for Rust projects.  
+**LODE** — an all-in-one local developer tool, written in Rust.  
 Manage projects, track time, scan secrets, enforce conventions, run daemons, serve MCP/LSP protocols, manage plugins and packages, automate git workflows, and export/import portable LodePacks.
 
 ## Installation

@@ -1,3 +1,4 @@
+#[cfg(feature = "vault")]
 pub(crate) fn random_fill(bytes: &mut [u8]) -> Result<(), getrandom::Error> {
     getrandom::fill(bytes)
 }

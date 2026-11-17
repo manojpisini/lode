@@ -7,20 +7,35 @@ version.workspace = true
 description = "Core library for LODE: config, rules, secrets, scaffolding, git, env, templates, and security"
 documentation = "https://docs.rs/lode-core/latest/lode_core/"
 readme = "README.md"
-homepage.workspace = true
 authors.workspace = true
 
+[features]
+default = ["conventions", "secrets", "scaffold", "pack", "vault", "git", "pkg", "agent", "plugins", "sandbox"]
+conventions = []
+secrets = []
+scaffold = []
+pack = []
+vault = ["dep:aes-gcm", "dep:getrandom"]
+git = []
+pkg = []
+agent = []
+plugins = []
+sandbox = []
+
 [dependencies]
+aho-corasick.workspace = true
+blake3.workspace = true
 camino.workspace = true
 dirs.workspace = true
+walkdir.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 regex.workspace = true
 sha2.workspace = true
-aes-gcm.workspace = true
-getrandom.workspace = true
+aes-gcm = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true

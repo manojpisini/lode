@@ -23,7 +23,9 @@ pub mod context;
 pub mod contract;
 pub mod convention;
 pub mod dep_graph;
+pub mod diag_cache;
 pub mod diagnose;
+pub mod diagnostics;
 pub mod env;
 pub mod env_snapshot;
 pub mod error;
@@ -34,15 +36,19 @@ pub mod handoff;
 pub mod hooks;
 pub mod install;
 pub mod ipc;
+pub mod journal;
 pub mod license;
 pub mod lockfile;
 pub mod migration;
 pub mod organization;
+pub mod pack;
 pub mod pkg;
 pub mod plan;
 pub mod policies;
 pub mod prereq;
 pub mod process;
+pub mod project_lock;
+pub mod protocol;
 pub mod receipt;
 pub mod recipe;
 pub mod redact;
@@ -52,6 +58,7 @@ pub mod rules;
 pub mod sandbox;
 pub mod scaffold;
 pub mod search_index;
+#[cfg(feature = "vault")]
 pub mod secret_broker;
 pub mod secrets;
 pub mod signature;
@@ -76,7 +83,9 @@ pub use agent::{
     AgentTask, PolicyReport, SyncReport,
 };
 pub use assets::{command_names, default_assets, profile_names, recipe_names, template_paths};
-pub use audit::{audit_project, load_metrics, save_metrics, AuditReport};
+pub use audit::{
+    audit_project, audit_project_report, load_metrics, save_metrics, AuditReport, HygieneCheck,
+};
 pub use catalog::{
     build_catalog, export_catalog, resolve_intent, AssetCatalog, AssetCatalogEntry, BootstrapInfo,
     IntentResolution, ProjectInfo, RecommendedAction,
@@ -91,11 +100,19 @@ pub use context::{
     QualityGate,
 };
 pub use contract::{test_assets, AssetTestReport, AssetTestResult};
-pub use convention::{check_path, fix_path, normalize_name, ConventionReport, ConventionViolation};
+pub use convention::{
+    check_path, check_path_report, check_path_report_with_options, fix_path, normalize_name,
+    ConventionCheck, ConventionReport, ConventionViolation,
+};
 pub use dep_graph::{
     builtin_asset_deps, find_asset_by_provides, format_dep_graph_dot, format_dep_resolution_table,
     AssetDependency, AssetDeps, AssetResolution, DepConflict, DepEdge, DepGraphBuilder,
     DepGraphNode, DepResolution, DependencyGraph,
+};
+pub use diag_cache::{blake3_file, file_stat, is_likely_binary, DiagCache};
+pub use diagnostics::{
+    run_checks, Baseline, Category, Check, Confidence, DiagReport, DiagStats, Edit, Evidence,
+    Finding, Fix, FixSafety, Location, Severity, SeverityPolicy, Verdict,
 };
 pub use env::*;
 pub use error::{ExitCode, LodeError, Result};
@@ -113,15 +130,26 @@ pub use install::{
     global_config_path, global_dir, load_global_config, save_global_config, setup_defaults,
     SetupReport,
 };
+pub use journal::{
+    execute_txn, gc_journal, get_txn, list_txns, recover_pending, undo_txn, GcReport, JournalOp,
+    JournalTxn, PlannedOp, RecoveryReport, TxnStatus, UndoReport,
+};
 pub use license::*;
 pub use lockfile::{
     diff_locks, hash_file, load_lock, lockfile_path, new_lock, save_lock, update_lock, verify_lock,
     verify_lock_in, LockAssetEntry, LockDiff, LockVerifyReport, LodeLock,
 };
+pub use pack::{
+    apply_pack, capability_diff, lint_pack, render_pack_dry_run, resolve_params, test_pack,
+    CapabilityDelta, GrantsStore, PackApplyReport, PackCapabilities, PackDiffEntry,
+    PackDryRunReport, PackKind, PackLintReport, PackManifest, PackMeta, PackParam, PackProvides,
+    PackTestReport, ParamType,
+};
 pub use pkg::*;
 pub use plan::{ApplyReport, Operation, Plan, PlanMetadata, PlanStatus, PlanValidation};
 pub use prereq::*;
 pub use process::Process;
+pub use project_lock::ProjectLock;
 pub use receipt::{CommandReceipt, NextAction, ReceiptResult, ReceiptStatus, ReceiptStep};
 pub use recipe::*;
 pub use redact::{redact, redact_findings};
@@ -140,7 +168,10 @@ pub use search_index::{
     build_search_index, load_search_index, save_search_index, search_index, IndexedEntry,
     SearchIndex, SearchQuery, SearchResult,
 };
-pub use secrets::{scan_content, scan_secrets, SecretFinding, SecretScanReport};
+pub use secrets::{
+    scan_content, scan_secrets, scan_secrets_report, scan_secrets_with_options, SecretCheck,
+    SecretFinding, SecretScanReport,
+};
 pub use signature::*;
 pub use snippet::*;
 pub use task::*;

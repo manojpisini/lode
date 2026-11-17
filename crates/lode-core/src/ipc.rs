@@ -1,4 +1,23 @@
+#![deny(unsafe_code)]
+
 use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+pub const IPC_PROTOCOL_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IpcRequest {
+    pub command: String,
+    pub token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct IpcResponse {
+    pub success: bool,
+    pub message: String,
+    pub data: Option<serde_json::Value>,
+}
 
 pub fn socket_port(socket_path: &Path) -> u16 {
     use std::collections::hash_map::DefaultHasher;
