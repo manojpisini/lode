@@ -14,7 +14,7 @@ use crate::{now_timestamp, package_command, package_dependencies};
     name = "lode",
     version,
     about = "LODE — Local developer tool: projects, secrets, daemon, MCP, LSP, plugins, git, and more",
-    long_about = "LODE is an all-in-one local developer tool for Rust projects.\n\n\
+    long_about = "LODE is an all-in-one local developer tool, written in Rust.\n\n\
 Manage projects, track time, scan secrets, enforce conventions, run\ndaemons, serve MCP/LSP protocols, manage plugins and packages,\nautomate git workflows, and export/import portable LodePacks.\n\nUse lode <command> --help for detailed options.",
     allow_external_subcommands = true
 )]
@@ -478,10 +478,62 @@ pub(crate) enum Command {
         #[arg(long, help = "Output file path")]
         out: Option<Utf8PathBuf>,
     },
+    /// Undo the latest (or specified) journaled transaction
+    Undo {
+        txn_id: Option<String>,
+        #[arg(long, help = "Project root path")]
+        path: Option<Utf8PathBuf>,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        format: OutputFormat,
+    },
+    /// Inspect, recover, or prune the write-ahead journal
+    Journal {
+        #[command(subcommand)]
+        command: JournalCommand,
+    },
     /// Print version information
     Version,
     #[command(external_subcommand)]
     External(Vec<String>),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum JournalCommand {
+    /// List recorded journal transactions
+    List {
+        #[arg(long, help = "Project root path")]
+        path: Option<Utf8PathBuf>,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        format: OutputFormat,
+    },
+    /// Show details of a journal transaction
+    Show {
+        id: String,
+        #[arg(long, help = "Project root path")]
+        path: Option<Utf8PathBuf>,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        format: OutputFormat,
+    },
+    /// Prune old transactions and unreferenced pre-image blobs
+    Gc {
+        #[arg(
+            long,
+            default_value_t = 50,
+            help = "Number of recent transactions to keep"
+        )]
+        keep: usize,
+        #[arg(long, help = "Project root path")]
+        path: Option<Utf8PathBuf>,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        format: OutputFormat,
+    },
+    /// Recover any incomplete planned transactions
+    Recover {
+        #[arg(long, help = "Project root path")]
+        path: Option<Utf8PathBuf>,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        format: OutputFormat,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -907,6 +959,10 @@ pub(crate) struct CheckArgs {
     pub(crate) output: OutputFormat,
     #[arg(long, help = "Auto-fix violations")]
     pub(crate) fix: bool,
+    #[arg(long, help = "Bypass the per-project diagnostic cache")]
+    pub(crate) no_cache: bool,
+    #[arg(long, help = "Output unified diagnostics as SARIF 2.1.0")]
+    pub(crate) sarif: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -921,6 +977,11 @@ pub(crate) enum ConfigCommand {
         project: bool,
         #[arg(long, help = "Show a specific config section")]
         section: Option<String>,
+        #[arg(
+            long,
+            help = "Show each key with its origin (default/global/project/env)"
+        )]
+        origin: bool,
     },
     /// Validate configuration against the schema
     Validate {
@@ -1284,6 +1345,12 @@ pub(crate) enum ScanCommand {
         output: OutputFormat,
         #[arg(long, help = "Suppress verbose output")]
         quiet: bool,
+        #[arg(long, help = "Bypass the per-project diagnostic cache")]
+        no_cache: bool,
+        #[arg(long, help = "Skip gitignored files (such as .env)")]
+        skip_ignored: bool,
+        #[arg(long, help = "Output unified diagnostics as SARIF 2.1.0")]
+        sarif: bool,
     },
     /// Scan a directory for non-lode projects
     Foreign {
@@ -1820,6 +1887,49 @@ pub(crate) enum PackCommand {
     Export {
         #[arg(long, help = "Output file path")]
         out: Option<Utf8PathBuf>,
+    },
+    /// Lint a local pack manifest (lode-pack.toml)
+    Lint {
+        path: Option<Utf8PathBuf>,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        output: OutputFormat,
+    },
+    /// Run golden-output tests for a local pack
+    Test {
+        path: Option<Utf8PathBuf>,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        output: OutputFormat,
+    },
+    /// Render a pack into a target directory as a dry-run unified diff
+    DryRun {
+        pack_dir: Utf8PathBuf,
+        #[arg(long, help = "Target directory (defaults to current directory)")]
+        target: Option<Utf8PathBuf>,
+        #[arg(long, help = "Answers TOML file for non-interactive parameters")]
+        answers: Option<Utf8PathBuf>,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        output: OutputFormat,
+    },
+    /// Compare capabilities between two pack manifests
+    DiffCaps {
+        old_pack: Utf8PathBuf,
+        new_pack: Utf8PathBuf,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        output: OutputFormat,
+    },
+    /// Apply a local pack through the write-ahead journal with capability approval
+    Apply {
+        pack_dir: Utf8PathBuf,
+        #[arg(long, help = "Target directory (defaults to current directory)")]
+        target: Option<Utf8PathBuf>,
+        #[arg(long, help = "Answers TOML file for non-interactive parameters")]
+        answers: Option<Utf8PathBuf>,
+        #[arg(long, help = "Show what would be written without touching disk")]
+        dry_run: bool,
+        #[arg(long, help = "Approve requested pack capabilities")]
+        approve: bool,
+        #[arg(long, value_enum, default_value = "table", help = "Output format")]
+        output: OutputFormat,
     },
 }
 

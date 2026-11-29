@@ -16,7 +16,11 @@ pub(crate) fn config_command(command: ConfigCommand) -> lode_core::Result<()> {
             defaults,
             project,
             section,
+            origin,
         } => {
+            if origin {
+                return show_config_with_origin(format, section.as_deref());
+            }
             if defaults && project {
                 return Err(LodeError::Message(
                     "--defaults and --project cannot be used together".to_string(),
@@ -236,5 +240,93 @@ fn parse_bool(value: &str) -> lode_core::Result<bool> {
         "true" | "yes" | "1" => Ok(true),
         "false" | "no" | "0" => Ok(false),
         _ => Err(LodeError::Message(format!("expected boolean, got {value}"))),
+    }
+}
+
+fn show_config_with_origin(format: OutputFormat, section: Option<&str>) -> lode_core::Result<()> {
+    let default_val = toml::Value::try_from(default_config())?;
+    let global_val = load_global_config()
+        .ok()
+        .and_then(|c| toml::Value::try_from(c).ok());
+    let project_val = load_project_config_value().ok();
+    let global_origin = if std::env::var_os("LODE_CONFIG").is_some() {
+        "env:LODE_CONFIG"
+    } else {
+        "global"
+    };
+
+    let mut flat_default = std::collections::BTreeMap::new();
+    flatten_toml("", &default_val, &mut flat_default);
+    let mut flat_global = std::collections::BTreeMap::new();
+    if let Some(ref g) = global_val {
+        flatten_toml("", g, &mut flat_global);
+    }
+    let mut flat_project = std::collections::BTreeMap::new();
+    if let Some(ref p) = project_val {
+        flatten_toml("", p, &mut flat_project);
+    }
+
+    let mut rows = Vec::new();
+    for (key, def_v) in &flat_default {
+        if let Some(sec) = section {
+            if !key.starts_with(sec) {
+                continue;
+            }
+        }
+        let (effective, origin_label) = if let Some(pv) = flat_project.get(key) {
+            (pv.clone(), "project")
+        } else if let Some(gv) = flat_global.get(key) {
+            if gv != def_v {
+                (gv.clone(), global_origin)
+            } else {
+                (def_v.clone(), "default")
+            }
+        } else {
+            (def_v.clone(), "default")
+        };
+        rows.push(serde_json::json!({
+            "key": key,
+            "value": effective,
+            "origin": origin_label,
+        }));
+    }
+
+    if format.should_use_json() {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&rows).map_err(|e| LodeError::Message(e.to_string()))?
+        );
+    } else {
+        for row in &rows {
+            println!(
+                "{} = {}  # [{}]",
+                row["key"].as_str().unwrap_or(""),
+                row["value"].as_str().unwrap_or(""),
+                row["origin"].as_str().unwrap_or("default")
+            );
+        }
+    }
+    Ok(())
+}
+
+fn flatten_toml(
+    prefix: &str,
+    val: &toml::Value,
+    out: &mut std::collections::BTreeMap<String, String>,
+) {
+    match val {
+        toml::Value::Table(table) => {
+            for (k, v) in table {
+                let next = if prefix.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{prefix}.{k}")
+                };
+                flatten_toml(&next, v, out);
+            }
+        }
+        other => {
+            out.insert(prefix.to_string(), other.to_string());
+        }
     }
 }

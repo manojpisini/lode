@@ -18,6 +18,8 @@ pub(crate) fn rules(command: RulesCommand) -> lode_core::Result<()> {
                 path,
                 output: OutputFormat::Table,
                 fix: false,
+                no_cache: false,
+                sarif: false,
             })?;
         }
         RulesCommand::Validate => {

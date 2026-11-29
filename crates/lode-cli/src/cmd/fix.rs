@@ -9,5 +9,7 @@ pub fn convention_fix(path: Option<Utf8PathBuf>) -> lode_core::Result<()> {
         path,
         output: OutputFormat::Table,
         fix: true,
+        no_cache: false,
+        sarif: false,
     })
 }

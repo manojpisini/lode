@@ -2,7 +2,7 @@
 
 use crate::cmd::output as out;
 use crate::ScanCommand;
-use lode_core::scan_secrets;
+use lode_core::scan_secrets_with_options;
 
 pub(crate) fn scan(command: ScanCommand) -> lode_core::Result<()> {
     match command {
@@ -11,38 +11,53 @@ pub(crate) fn scan(command: ScanCommand) -> lode_core::Result<()> {
             staged,
             output,
             quiet,
+            no_cache,
+            skip_ignored,
+            sarif,
         } => {
             let path = path.unwrap_or(crate::current_dir()?);
             if staged {
                 println!("  {} {}", out::info("staged"), out::dim(path.as_str()));
             }
-            let report = scan_secrets(&path)?;
-            if output.should_use_json() {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&report)
-                        .map_err(|error| lode_core::LodeError::Message(error.to_string()))?
-                );
+            let report = scan_secrets_with_options(&path, !no_cache, !skip_ignored)?;
+            if sarif {
+                println!("{}", report.to_sarif()?);
+            } else if output.should_use_json() {
+                println!("{}", report.to_json()?);
             } else if !quiet {
                 println!("{}", out::section("Secret Scan"));
                 if report.findings.is_empty() {
-                    println!("  {} {}", out::ok("clean"), out::dim(path.as_str()));
+                    println!(
+                        "  {} {} ({} files, {} cached)",
+                        out::ok("clean"),
+                        out::dim(path.as_str()),
+                        report.stats.files_checked,
+                        report.stats.cached_hits
+                    );
                 } else {
                     for finding in &report.findings {
+                        let loc = finding.locations.first();
+                        let fpath = loc.map(|l| l.path.as_str()).unwrap_or("<unknown>");
+                        let line = loc.and_then(|l| l.line).unwrap_or(0);
+                        let kind = match &finding.evidence {
+                            Some(lode_core::Evidence::Redacted { secret_kind, .. }) => {
+                                secret_kind.as_str()
+                            }
+                            _ => finding.rule.as_str(),
+                        };
                         println!(
                             "  {} {}:{} [{}]",
                             out::fail(""),
-                            finding.path,
-                            finding.line,
-                            out::yellow(&finding.kind)
+                            fpath,
+                            line,
+                            out::yellow(kind)
                         );
                     }
                 }
             }
-            if !report.findings.is_empty() {
-                return Err(lode_core::LodeError::SecretFindings {
-                    count: report.findings.len(),
-                });
+            let count = report.active_count();
+            if count > 0 {
+                return Err(lode_core::LodeError::SecretFindings { count });
             }
         }
         ScanCommand::Foreign { path, output } => {
@@ -104,6 +119,9 @@ mod tests {
             staged: false,
             output: OutputFormat::Table,
             quiet: false,
+            no_cache: false,
+            skip_ignored: false,
+            sarif: false,
         };
         match command {
             ScanCommand::Secrets {
@@ -111,6 +129,7 @@ mod tests {
                 staged,
                 output,
                 quiet,
+                ..
             } => {
                 assert!(path.is_none());
                 assert!(!staged);

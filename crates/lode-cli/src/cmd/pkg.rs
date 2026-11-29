@@ -50,6 +50,9 @@ pub(crate) fn pkg(command: PkgCommand) -> lode_core::Result<()> {
                     staged: false,
                     output: OutputFormat::Table,
                     quiet: false,
+                    no_cache: false,
+                    skip_ignored: false,
+                    sarif: false,
                 })?;
             }
         }

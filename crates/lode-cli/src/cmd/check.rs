@@ -2,11 +2,22 @@
 
 use crate::cmd::output;
 use crate::CheckArgs;
-use lode_core::{check_path, fix_path, load_global_config, LodeError};
+use lode_core::{
+    check_path, check_path_report_with_options, fix_path, load_global_config, LodeError,
+};
 
 pub(crate) fn convention_check_with_output(args: CheckArgs) -> lode_core::Result<()> {
     let config = load_global_config()?;
     let path = args.path.unwrap_or(crate::current_dir()?);
+    if args.sarif && !args.fix {
+        let diag = check_path_report_with_options(&path, &config, !args.no_cache)?;
+        println!("{}", diag.to_sarif()?);
+        let count = diag.active_count();
+        if count > 0 {
+            return Err(LodeError::Violations { count });
+        }
+        return Ok(());
+    }
     let report = if args.fix {
         fix_path(&path, &config)?
     } else {
@@ -66,6 +77,8 @@ mod tests {
             path: None,
             output: OutputFormat::Table,
             fix: false,
+            no_cache: false,
+            sarif: false,
         };
         assert!(!args.output.should_use_json());
         assert!(!args.fix);
@@ -78,6 +91,8 @@ mod tests {
             path: None,
             output: OutputFormat::Json,
             fix: true,
+            no_cache: false,
+            sarif: false,
         };
         assert!(args.output.should_use_json());
         assert!(args.fix);
