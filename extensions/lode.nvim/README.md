@@ -1,6 +1,6 @@
 # lode.nvim
 
-Neovim plugin for [LODE](https://github.com/anomalyco/lode) — a local Rust developer tool for convention checking, secret scanning, project scaffolding, and more.
+Neovim plugin for [LODE](https://github.com/anomalyco/lode) — a local developer tool (written in Rust) for convention checking, secret scanning, project scaffolding, and more.
 
 ## Requirements
 

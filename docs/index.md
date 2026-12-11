@@ -1,6 +1,6 @@
 # LODE Documentation
 
-LODE is a local Rust developer tool with filesystem writes, daemon automation, child-process execution, plugins, MCP tools, and secret scanning.
+LODE is a local developer tool (written in Rust) with filesystem writes, daemon automation, child-process execution, plugins, MCP tools, and secret scanning.
 
 ## Quick Start
 
@@ -24,12 +24,9 @@ lode check
 
 ```
 crates/
-  lode-core/    — Core library (config, rules, secrets, templates)
-  lode-cli/     — CLI binary (65+ commands)
-  lode-daemon/  — Background file watcher
-  lode-mcp/     — MCP server (38 tools)
-  lode-tui/     — Terminal UI (7 panes)
-  lode-lsp/     — LSP server
+  lode-core/    — Core library (config, diagnostics, journal, packs, secrets, MCP/LSP handlers)
+  lode-cli/     — Single `lode` binary (65+ commands, TUI, MCP/LSP stdio transport)
+  lode-daemon/  — Background file watcher + IPC
 extensions/
   vscode-lode/  — VS Code extension
   lode.nvim/    — Neovim plugin

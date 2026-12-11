@@ -4,7 +4,7 @@ Zed editor extension for [LODE](https://github.com/manojpisini/lode), the Local 
 
 ## Features
 
-- Language server protocol integration with `lode-lsp`
+- Language server protocol integration with `lode lsp --stdio`
 - Secret scanning diagnostics
 - Convention checking
 - File signature verification
@@ -12,14 +12,14 @@ Zed editor extension for [LODE](https://github.com/manojpisini/lode), the Local 
 ## Installation
 
 ```bash
-cargo install lode-lsp
+cargo install lode-cli
 ```
 
 Then add the extension in Zed settings.
 
 ## Requirements
 
-- [LODE CLI](https://crates.io/crates/lode-cli) or [lode-lsp](https://crates.io/crates/lode-lsp) installed
+- [LODE CLI](https://crates.io/crates/lode-cli) installed (`lode`)
 
 ## Building
 

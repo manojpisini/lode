@@ -44,7 +44,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build release binaries
-        run: cargo build --release --target ${{ matrix.target }} -p lode-cli -p lode-lsp
+        run: cargo build --release --target ${{ matrix.target }} -p lode-cli -p lode-daemon
 
       - name: Create archive
         shell: bash
@@ -56,11 +56,11 @@ jobs:
           mkdir -p "$DIR"
           if [ "${{ runner.os }}" = "Windows" ]; then
             cp "$BIN_DIR/lode.exe" "$DIR/"
-            cp "$BIN_DIR/lode-lsp.exe" "$DIR/"
+            cp "$BIN_DIR/lode-daemon.exe" "$DIR/"
             7z a "$DIR${{ matrix.ext }}" "$DIR"
           else
             cp "$BIN_DIR/lode" "$DIR/"
-            cp "$BIN_DIR/lode-lsp" "$DIR/"
+            cp "$BIN_DIR/lode-daemon" "$DIR/"
             tar czf "$DIR${{ matrix.ext }}" "$DIR"
           fi
 

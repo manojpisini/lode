@@ -5,19 +5,16 @@
 [![docs.rs](https://img.shields.io/docsrs/lode-core)](https://docs.rs/lode-core/latest/lode_core/)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**LODE** — an all-in-one local developer tool for Rust projects.  
+**LODE** — an all-in-one local developer tool, written in Rust.  
 Manage projects, track time, scan secrets, enforce conventions, run daemons, serve MCP/LSP protocols, manage plugins and packages, automate git workflows, manage template bundles, and export/import portable LodePacks.
 
 ## Crates.io packages
 
 | Crate | Version | Description |
 |---|---|---|
-| [lode-cli](https://crates.io/crates/lode-cli) | [![crates.io](https://img.shields.io/crates/v/lode-cli.svg)](https://crates.io/crates/lode-cli) | CLI binary — the main entry point |
-| [lode-core](https://crates.io/crates/lode-core) | [![crates.io](https://img.shields.io/crates/v/lode-core.svg)](https://crates.io/crates/lode-core) | Core library: config, rules, secrets, scaffold, git |
-| [lode-daemon](https://crates.io/crates/lode-daemon) | [![crates.io](https://img.shields.io/crates/v/lode-daemon.svg)](https://crates.io/crates/lode-daemon) | Background file watcher with IPC |
-| [lode-mcp](https://crates.io/crates/lode-mcp) | [![crates.io](https://img.shields.io/crates/v/lode-mcp.svg)](https://crates.io/crates/lode-mcp) | MCP server: 38 tools, 9 resources, 3 prompts |
-| [lode-tui](https://crates.io/crates/lode-tui) | [![crates.io](https://img.shields.io/crates/v/lode-tui.svg)](https://crates.io/crates/lode-tui) | Terminal UI with 7 panes |
-| [lode-lsp](https://crates.io/crates/lode-lsp) | [![crates.io](https://img.shields.io/crates/v/lode-lsp.svg)](https://crates.io/crates/lode-lsp) | LSP server over JSON-RPC |
+| [lode-cli](https://crates.io/crates/lode-cli) | [![crates.io](https://img.shields.io/crates/v/lode-cli.svg)](https://crates.io/crates/lode-cli) | Single `lode` binary: CLI, TUI (`tui` feature), MCP (`lode mcp`), LSP (`lode lsp`) |
+| [lode-core](https://crates.io/crates/lode-core) | [![crates.io](https://img.shields.io/crates/v/lode-core.svg)](https://crates.io/crates/lode-core) | Core library: config, rules, diagnostics, journal, packs, secrets, protocol handlers |
+| [lode-daemon](https://crates.io/crates/lode-daemon) | [![crates.io](https://img.shields.io/crates/v/lode-daemon.svg)](https://crates.io/crates/lode-daemon) | Background file watcher with token-authenticated IPC |
 
 ## Installation
 
@@ -82,10 +79,9 @@ See [docs/](docs/index.md) for architecture, guides, operations, and reference d
 ## Build
 
 ```bash
-cargo check --workspace   # Check all 6 crates compile
+cargo check --workspace   # Check all 3 crates compile
 cargo test --workspace    # Run all tests
-cargo build -p lode-cli   # Build the CLI binary
-cargo build -p lode-lsp   # Build the LSP server
+cargo build -p lode-cli   # Build the CLI binary (includes MCP, LSP, TUI)
 ```
 
 ## License
@@ -145,7 +141,8 @@ MIT
 | `cache` | Cache management | `stats`, `clear` |
 | `env-snapshot` | Env snapshots | `list`, `diff` |
 | `assets` | Asset catalog | `list`, `show`, `search` |
-| `pack` / `plan` / `policy` | Project planning | `create`, `apply` |
+| `pack` / `plan` / `policy` | Project planning & packs | `list`, `apply`, `lint`, `test`, `dry-run`, `diff-caps` |
+| `undo` / `journal` | Write-ahead journal & undo | `list`, `show`, `gc`, `recover` |
 | `project` | Project config | `init`, `show` |
 | `lock` / `receipts` | State tracking | `list`, `verify` |
 | `archetype` | Archetype resolution | `list`, `resolve` |
