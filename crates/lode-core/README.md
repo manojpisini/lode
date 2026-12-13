@@ -44,11 +44,8 @@ cargo build -p lode-core
 
 ## Related crates
 
-- [lode-cli](https://crates.io/crates/lode-cli) — CLI binary
-- [lode-daemon](https://crates.io/crates/lode-daemon) — File watcher daemon
-- [lode-mcp](https://crates.io/crates/lode-mcp) — MCP protocol server
-- [lode-tui](https://crates.io/crates/lode-tui) — Terminal UI
-- [lode-lsp](https://crates.io/crates/lode-lsp) — LSP server
+- [lode-cli](https://crates.io/crates/lode-cli) — Single `lode` binary (CLI, TUI, MCP, LSP)
+- [lode-daemon](https://crates.io/crates/lode-daemon) — File watcher daemon with IPC
 
 ## License
 

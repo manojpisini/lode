@@ -147,11 +147,8 @@ Configuration is stored at `~/.lode/config.toml` and merged with project-level `
 
 ## Related crates
 
-- [lode-core](https://crates.io/crates/lode-core) — Core library
-- [lode-daemon](https://crates.io/crates/lode-daemon) — File watcher daemon
-- [lode-mcp](https://crates.io/crates/lode-mcp) — MCP protocol server
-- [lode-tui](https://crates.io/crates/lode-tui) — Terminal UI
-- [lode-lsp](https://crates.io/crates/lode-lsp) — LSP server
+- [lode-core](https://crates.io/crates/lode-core) — Core library (config, diagnostics, journal, packs, MCP/LSP handlers)
+- [lode-daemon](https://crates.io/crates/lode-daemon) — File watcher daemon with IPC
 
 ## Extensions
 
