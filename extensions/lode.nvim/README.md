@@ -1,6 +1,6 @@
 # lode.nvim
 
-Neovim plugin for [LODE](https://github.com/anomalyco/lode) — a local developer tool (written in Rust) for convention checking, secret scanning, project scaffolding, and more.
+Neovim plugin for [LODE](https://github.com/manojpisini/lode) — a local developer tool (written in Rust) for convention checking, secret scanning, journaled fixes, packs, LSP, and project scaffolding.
 
 ## Requirements
 
@@ -13,15 +13,19 @@ Neovim plugin for [LODE](https://github.com/anomalyco/lode) — a local develope
 
 ```lua
 {
-  "D:\\Manoj\\Project\\04_Languages\\Rust\\lode\\extensions\\lode.nvim",
-  -- or from a remote source:
+  "manojpisini/lode",
+  -- or for a local checkout:
   -- dir = "~/path/to/lode/extensions/lode.nvim",
-  opts = {
-    bin_path = "lode",
-    enable_diagnostics = true,
-    sign_column = true,
-    check_on_save = true,
-  },
+  config = function(plugin)
+    vim.opt.rtp:append(plugin.dir .. "/extensions/lode.nvim")
+    require("lode").setup({
+      bin_path = "lode",
+      enable_lsp = true,
+      enable_diagnostics = true,
+      sign_column = true,
+      check_on_save = true,
+    })
+  end,
 }
 ```
 
@@ -29,10 +33,11 @@ Neovim plugin for [LODE](https://github.com/anomalyco/lode) — a local develope
 
 ```lua
 use {
-  "D:\\Manoj\\Project\\04_Languages\\Rust\\lode\\extensions\\lode.nvim",
+  "~/path/to/lode/extensions/lode.nvim",
   config = function()
     require("lode").setup({
       bin_path = "lode",
+      enable_lsp = true,
       enable_diagnostics = true,
     })
   end,
@@ -53,7 +58,13 @@ Plug '~/path/to/lode/extensions/lode.nvim'
 | Command | Description |
 |---|---|
 | `:LodeCheck [path]` | Check file or project for naming convention violations |
+| `:LodeFix [path]` | Auto-fix convention violations via write-ahead journal |
 | `:LodeScan [path]` | Scan project for secrets |
+| `:LodeAudit` | Run full project audit |
+| `:LodeUndo [txn_id]` | Undo last (or specified) journaled transaction |
+| `:LodeJournal [list\|gc\|recover]` | Inspect or prune journal transactions |
+| `:LodePack <subcommand>` | Manage packs (`list`, `lint`, `test`, `dry-run`, `apply`) |
+| `:LodeConfigOrigin` | Show effective config with key origins |
 | `:LodeInit <name>` | Initialize a new LODE project |
 | `:LodeSync` | Sync templates and config |
 | `:LodeStatus` | Show project health summary in a floating window |
@@ -63,6 +74,7 @@ Plug '~/path/to/lode/extensions/lode.nvim'
 ```lua
 require("lode").setup({
   bin_path = "lode",           -- path to lode binary
+  enable_lsp = true,           -- attach built-in `lode lsp --stdio`
   enable_diagnostics = true,   -- enable diagnostics integration
   sign_column = true,          -- show signs for violations
   check_on_save = true,        -- auto-run lode check on save
