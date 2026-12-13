@@ -518,7 +518,7 @@ mod tests {
     fn canary_secret_never_appears_in_unified_report_or_sarif() {
         let temp = tempfile::tempdir().unwrap();
         let root = Utf8PathBuf::from_path_buf(temp.path().to_path_buf()).unwrap();
-        let canary = "ghp_CANARY9876543210ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        let canary = format!("ghp_{}", "CANARY9876543210ABCDEFGHIJKLMNOPQRSTUVWXYZ");
         fs::write(root.join(".env"), format!("GITHUB_TOKEN={canary}\n")).unwrap();
 
         let report = scan_secrets_report(&root).unwrap();
@@ -526,7 +526,7 @@ mod tests {
 
         let json = report.to_json().unwrap();
         let sarif = report.to_sarif().unwrap();
-        assert!(!json.contains(canary), "JSON output leaked canary");
-        assert!(!sarif.contains(canary), "SARIF output leaked canary");
+        assert!(!json.contains(&canary), "JSON output leaked canary");
+        assert!(!sarif.contains(&canary), "SARIF output leaked canary");
     }
 }

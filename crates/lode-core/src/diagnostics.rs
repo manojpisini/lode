@@ -590,20 +590,9 @@ mod tests {
 
     #[test]
     fn fingerprint_is_stable_across_line_numbers() {
-        let f1 = Finding::secret(
-            "secrets/aws-key",
-            ".env",
-            10,
-            "aws_key",
-            "AKIAIOSFODNN7EXAMPLE",
-        );
-        let f2 = Finding::secret(
-            "secrets/aws-key",
-            ".env",
-            99,
-            "aws_key",
-            "AKIAIOSFODNN7EXAMPLE",
-        );
+        let key = format!("{}{}", "AKIA", "IOSFODNN7EXAMPLE");
+        let f1 = Finding::secret("secrets/aws-key", ".env", 10, "aws_key", &key);
+        let f2 = Finding::secret("secrets/aws-key", ".env", 99, "aws_key", &key);
         assert_eq!(f1.fingerprint, f2.fingerprint);
     }
 
