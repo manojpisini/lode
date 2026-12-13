@@ -4,10 +4,8 @@ Zed editor extension for [LODE](https://github.com/manojpisini/lode), the Local 
 
 ## Features
 
-- Language server protocol integration with `lode lsp --stdio`
-- Secret scanning diagnostics
-- Convention checking
-- File signature verification
+- Language Server Protocol integration via `lode lsp --stdio` (`lode-lsp`)
+- Slash commands for `/check`, `/fix`, `/scan`, `/audit`, `/undo`, `/journal`, `/pack`, `/config-origin`, `/status`, and `/init`
 
 ## Installation
 
@@ -15,7 +13,7 @@ Zed editor extension for [LODE](https://github.com/manojpisini/lode), the Local 
 cargo install lode-cli
 ```
 
-Then add the extension in Zed settings.
+Then install the extension in Zed via **Extensions → Install Dev Extension**.
 
 ## Requirements
 

@@ -68,4 +68,19 @@
 
 ## Unreleased
 
-_No unreleased changes._
+### Added
+
+- **Unified diagnostics (`lode_core::diagnostics`):** `DiagReport`, `Finding`, `Evidence::Redacted`, `Check` trait, `Baseline` (`.lode/baseline.json`), `SeverityPolicy`, inline `lode-ignore` suppressions with reason & expiry, and SARIF 2.1.0 output (`--sarif` on `check` and `scan secrets`).
+- **Per-project diagnostic cache (`lode_core::diag_cache`):** `.lode/cache/diag-v1.json` keyed by `(check_id, version, policy_hash, rel_path)` + `(size, mtime_ns, blake3)` with a 2-second racy-timestamp guard, binary NUL-byte sniffing, and `--no-cache` flag.
+- **Write-ahead journal & undo (`lode_core::journal`):** Atomic multi-file transactions under `ProjectLock` (`.lode/project.lock`), digest-based crash recovery, `lode undo`, and `lode journal {list, show, gc, recover}` wired into `fix_path`, `template_bundle_apply`, and `pack apply`.
+- **Unified pack model (`lode_core::pack`):** `lode-pack.toml` manifest with typed parameters, capability diffing, `.lode/grants.toml` approval, and `lode pack {apply, lint, test, dry-run, diff-caps}`.
+- **Config origin tracking:** `lode config show --origin` prints each key's effective value and source (`default`, `global`, `project`, `env:LODE_CONFIG`).
+- **Feature flags & daemon IPC client:** `lode-core` (`conventions`, `secrets`, `scaffold`, `pack`, `vault`, `git`, `pkg`, `agent`, `plugins`, `sandbox`) and `lode-cli` (`tui`, `mcp`, `lsp`, `daemon-client`, `full`) feature flags, plus `transport::daemon::try_daemon_request`.
+
+### Changed
+
+- **3-crate workspace consolidation:** Merged `lode-mcp`, `lode-lsp`, and `lode-tui` into `lode-core::protocol::{mcp,lsp}` and `lode-cli::{transport,tui}`, removing duplicate MCP dispatch and decoupling `lode-cli` from `lode-daemon`.
+- **Release profile & binary size:** Added `lto = "fat"`, `codegen-units = 1`, `strip = true`, and `panic = "abort"` in `Cargo.toml`, and replaced `tempfile` in `lode-cli` runtime dependencies with an RAII checkout directory.
+- **Secret scanning:** Added `AhoCorasick` literal-prefix prefilter, `walkdir`-based `.gitignore` handling (`--skip-ignored` opt-out; `.env` scanned by default), and canary-secret non-leakage tests.
+- **Pre-planned `fix_path`:** Detects collisions, cycles, and Windows case-only renames before touching disk, preserving skipped violations in `ConventionReport`.
+- **Editor extensions:** Upgraded `vscode-lode`, `lode.nvim`, and `zed-lode` with `lode lsp --stdio` integration, real LSP `codeAction` edits, and `fix` / `undo` / `journal` / `audit` / `pack` / `config --origin` commands.
