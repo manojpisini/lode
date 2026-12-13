@@ -1,6 +1,50 @@
 id = "zed-lode"
 name = "LODE"
-version = "0.1.0"
+version = "0.1.1"
 schema_version = 1
 authors = ["LODE Contributors"]
-description = "Personal coding preference system for Zed"
+description = "Local developer platform: conventions, secrets, journaled fixes, packs, and LSP for Zed"
+
+[language_servers.lode-lsp]
+name = "LODE LSP"
+languages = ["Rust", "TypeScript", "JavaScript", "Python", "Go", "TOML", "JSON"]
+
+[slash_commands.check]
+description = "Check naming and convention rules"
+requires_argument = false
+
+[slash_commands.fix]
+description = "Auto-fix convention violations via write-ahead journal"
+requires_argument = false
+
+[slash_commands.scan]
+description = "Scan project for secrets (including .env)"
+requires_argument = false
+
+[slash_commands.audit]
+description = "Run full project audit"
+requires_argument = false
+
+[slash_commands.undo]
+description = "Undo last journaled transaction"
+requires_argument = false
+
+[slash_commands.journal]
+description = "List journal transactions"
+requires_argument = false
+
+[slash_commands.pack]
+description = "List or inspect LODE packs"
+requires_argument = false
+
+[slash_commands.config-origin]
+description = "Show effective config with key origins"
+requires_argument = false
+
+[slash_commands.status]
+description = "Show project health summary"
+requires_argument = false
+
+[slash_commands.init]
+description = "Initialize a new LODE project"
+requires_argument = true

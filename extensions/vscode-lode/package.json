@@ -1,8 +1,8 @@
 {
   "name": "vscode-lode",
   "displayName": "LODE",
-  "description": "(L)ocal (O)pinionated (D)evelopment (E)nvironment — personal coding preference system for VS Code",
-  "version": "0.1.0",
+  "description": "(L)ocal (O)pinionated (D)evelopment (E)nvironment — conventions, secrets, journaled fixes, packs, and LSP for VS Code",
+  "version": "0.1.1",
   "publisher": "lode",
   "license": "MIT",
   "engines": {
@@ -16,7 +16,10 @@
   "activationEvents": [
     "onLanguage",
     "onCommand:lode.check",
+    "onCommand:lode.fix",
     "onCommand:lode.scan",
+    "onCommand:lode.undo",
+    "onCommand:lode.audit",
     "onCommand:lode.init"
   ],
   "main": "./out/extension.js",
@@ -27,8 +30,36 @@
         "title": "LODE: Check Conventions"
       },
       {
+        "command": "lode.fix",
+        "title": "LODE: Fix Conventions (Journaled)"
+      },
+      {
         "command": "lode.scan",
         "title": "LODE: Scan Secrets"
+      },
+      {
+        "command": "lode.audit",
+        "title": "LODE: Audit Project"
+      },
+      {
+        "command": "lode.undo",
+        "title": "LODE: Undo Last Transaction"
+      },
+      {
+        "command": "lode.journal",
+        "title": "LODE: List Journal Transactions"
+      },
+      {
+        "command": "lode.packDryRun",
+        "title": "LODE: Pack Dry-Run Diff"
+      },
+      {
+        "command": "lode.packApply",
+        "title": "LODE: Apply Pack"
+      },
+      {
+        "command": "lode.configOrigin",
+        "title": "LODE: Show Config With Origin"
       },
       {
         "command": "lode.init",
@@ -51,15 +82,20 @@
           "default": "lode",
           "description": "Path to the lode CLI binary"
         },
+        "lode.enableLsp": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start the built-in LODE LSP server (lode lsp --stdio) for live diagnostics, hover, symbols, and quick fixes"
+        },
         "lode.enableDiagnostics": {
           "type": "boolean",
           "default": true,
-          "description": "Enable LODE diagnostics for .lode/config.toml and .lode/rules.toml"
+          "description": "Enable LODE diagnostics on save and activation"
         },
         "lode.enableDecorations": {
           "type": "boolean",
           "default": true,
-          "description": "Highlight convention violations with editor decorations"
+          "description": "Highlight LODE findings with editor decorations"
         }
       }
     }
