@@ -82,7 +82,15 @@ jobs:
       - name: Install cargo-cyclonedx
         run: cargo install cargo-cyclonedx --locked
       - name: Generate SBOM
-        run: cargo cyclonedx --workspace --all --output-dir sbom
+        run: |
+          cargo cyclonedx --format json
+          mkdir -p sbom
+          for p in crates/*; do
+            name=$(basename "$p")
+            for f in "$p"/bom.json "$p"/*.cdx.json; do
+              [ -f "$f" ] && mv "$f" "sbom/${name}.cdx.json"
+            done
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: sbom
@@ -109,5 +117,13 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/*/*
+          files: |
+            artifacts/*/*
+            artifacts/checksums.txt
           generate_release_notes: true
+          body: |
+            ## Editor Extensions
+
+            - **Neovim (`lode.nvim`)**: Install directly from `manojpisini/lode` (`extensions/lode.nvim`) via `lazy.nvim` or `packer.nvim` (see `extensions/lode.nvim/README.md`).
+            - **VS Code (`vscode-lode`)**: Built-in LSP (`lode lsp --stdio`), diagnostics, and journaled quick fixes (`extensions/vscode-lode`).
+            - **Zed (`zed-lode`)**: LODE LSP and slash commands (`extensions/zed-lode`).

@@ -21,6 +21,7 @@ Desktop.ini
 .cargo/
 .codex/
 .cursor/
+.github/copilot-instructions.md
 .lode/
 .mcp.json
 .metadata
