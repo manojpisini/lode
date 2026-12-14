@@ -1,59 +1,38 @@
-# Rust
+# Rust & WASM
 target/
 *.wasm
 
-# IDE
-.vscode/
-.idea/
-*.iml
-*.swp
-*.swo
-*~
+# Node / VS Code extension
+node_modules/
+extensions/vscode-lode/out/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
 
 # OS
 .DS_Store
 Thumbs.db
 Desktop.ini
 
-# Backup
-*.bak
-
-# Python
-__pycache__/
-*.pyc
-
-# Environment
-.env
-.env.*
-!.env.example
-
-# Node
-node_modules/
-
-# Lode
-*.lodepack
-outputs/
-.omx/
+# AI & local tooling artifacts
 .agents/
-/presentation/
+.cargo/
+.codex/
+.cursor/
+.lode/
+.mcp.json
+.metadata
+.ruff_cache/
+.tm/
+.trailmark/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+PROJECT_REPORT.html
+docs/
+skills-lock.json
 
-# Legacy project artifacts
-Defaults.txt
-TUI_Design_Demo.png
-SECURITY_AUDIT_PROMPT.md
-MASTER_SECURITY_AUDIT_PROMPT.md
-LODE_DESIGN_FINAL.md
-.old
-
-# BEGIN MISSION DIRECTIVES MANAGED IGNORE
-/prompts/
-/.prompt_suite/
-/results/
-/reports/
-/logs/
-/artifacts/
-/outputs/
-/.md-prompts-staging-*/
-/.md-prompts-backup-*/
-# docs/ remains tracked and is intentionally not ignored.
-# END MISSION DIRECTIVES MANAGED IGNORE
+# Lode archives
+*.lodepack
