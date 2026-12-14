@@ -3,7 +3,7 @@
   "displayName": "LODE",
   "description": "(L)ocal (O)pinionated (D)evelopment (E)nvironment — conventions, secrets, journaled fixes, packs, and LSP for VS Code",
   "version": "0.2.0",
-  "publisher": "lode",
+  "publisher": "manojpisini",
   "license": "MIT",
   "repository": {
     "type": "git",
