@@ -1,10 +1,22 @@
-//! Core library for the LODE developer tool.
+//! Core library for [**LODE**](https://github.com/manojpisini/lode) — a lean,
+//! local-first, single-binary developer platform.
 //!
-//! This crate provides the foundational types and operations used by all LODE
-//! components: filesystem safety (ValidatedRoot), process execution (Process),
-//! project scaffolding, naming conventions, secret scanning, git integration,
-//! configuration management, package manager overlays, templates, template bundles,
-//! recipes, snippets, plugins, hooks, release management, time tracking, and more.
+//! `lode-core` is a pure synchronous library (no async runtime) organized around:
+//!
+//! - **Trust boundary**: [`fs_safety::ValidatedRoot`] (path-traversal/symlink
+//!   guards and atomic writes), [`process::Process`] (validated child-process
+//!   execution), and [`mod@redact`] (output-boundary secret redaction).
+//! - **Unified diagnostics & caching**: [`diagnostics`] (`Finding`, `Report`,
+//!   `Check`, inline `lode-ignore` suppressions, SARIF 2.1.0) and
+//!   [`diag_cache::DiagCache`] (per-project BLAKE3 + mtime incremental cache).
+//! - **Transactional mutations**: [`journal`] (write-ahead plans, pre-image
+//!   backups, digest-verified crash recovery, and `undo`).
+//! - **Unified packs**: [`pack`] (`lode-pack.toml` manifest, typed parameters,
+//!   dry-run diffs, capability declarations, and pack lint/test).
+//! - **Protocol handlers**: [`protocol::mcp`] and [`protocol::lsp`]
+//!   (transport-agnostic MCP and LSP logic shared with `lode-cli`).
+//! - **Developer workflows**: [`convention`], [`secrets`], [`scaffold`],
+//!   [`git`], [`mod@env`], [`pkg`], [`agent`], [`install`], [`sandbox`], and [`secret_broker`].
 
 // Note: #![deny(unsafe_code)] is intentionally omitted because
 // fs_safety.rs contains unsafe ReplaceFileW for atomic Windows replacements.

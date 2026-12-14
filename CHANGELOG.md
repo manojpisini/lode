@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1 — 2026-12-14
+
+### Documentation & Extensions
+
+- **crates.io & docs.rs documentation**: expanded `lode-core`, `lode-daemon`, and `lode-cli` crate READMEs and crate-level rustdocs with feature flags, trust-boundary architecture, v0.2.0 workflows, and exit codes
+- **Editor extensions**: aligned `vscode-lode` and `zed-lode` manifests to `0.2.0` with marketplace metadata
+
 ## v0.2.0 — 2026-12-14
 
 ### Added

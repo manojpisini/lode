@@ -1,9 +1,13 @@
-//! Background file watcher daemon for LODE.
+//! Background file watcher daemon for [**LODE**](https://github.com/manojpisini/lode).
 //!
-//! Monitors project directories for file system events (create, modify, rename,
-//! delete) and applies configured actions such as signature stamps and secret
-//! scanning. Communicates with the CLI and TUI via IPC sockets with token
-//! authentication, and includes an idle watchdog for automatic shutdown.
+//! `lode-daemon` is the only crate in the LODE workspace with an async runtime
+//! (`tokio`) and filesystem watcher (`notify`). It monitors registered project
+//! roots with debounced change detection, serves warm state over authenticated
+//! local IPC (32-byte per-session token), and shuts down cleanly via an idle
+//! watchdog.
+//!
+//! Every `lode` command works directly without the daemon; running it is
+//! optional.
 #![deny(unsafe_code)]
 
 pub mod handlers;

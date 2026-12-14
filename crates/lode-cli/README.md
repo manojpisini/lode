@@ -1,160 +1,125 @@
 # lode-cli
 
 [![crates.io](https://img.shields.io/crates/v/lode-cli.svg)](https://crates.io/crates/lode-cli)
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/manojpisini/lode/blob/main/LICENSE)
 
-**LODE** — an all-in-one local developer tool, written in Rust.  
-Manage projects, track time, scan secrets, enforce conventions, run daemons, serve MCP/LSP protocols, manage plugins and packages, automate git workflows, and export/import portable LodePacks.
+**LODE** — a lean, local-first, single-binary developer platform written in Rust.
+
+`lode-cli` ships the unified `lode` binary: project scaffolding, convention checks with journaled auto-fixes and `lode undo`, Aho-Corasick + regex secret scanning with SARIF 2.1.0 output, unified `lode-pack.toml` packs, layered config with origin tracking, git automation, time tracking, TUI dashboard (`lode serve`), and built-in **MCP** (`lode mcp`) and **LSP** (`lode lsp`) servers.
 
 ## Installation
 
-### From crates.io (recommended)
+### From crates.io
 
 ```bash
 cargo install lode-cli
 ```
+
+Minimal ("lite") build without TUI, MCP, or LSP:
+
+```bash
+cargo install lode-cli --no-default-features
+```
+
+### Cargo Feature Flags
+
+| Feature | Default | Description |
+|---|---|---|
+| `tui` | yes | Interactive `ratatui` terminal dashboard (`lode serve`) |
+| `mcp` | yes | Built-in Model Context Protocol stdio server (`lode mcp`) |
+| `lsp` | yes | Built-in Language Server Protocol stdio server (`lode lsp`) |
+| `daemon-client` | no | Optional IPC client for `lode-daemon` |
+| `full` | no | Enables all CLI and `lode-core` features |
 
 ### From source
 
 ```bash
 git clone https://github.com/manojpisini/lode.git
 cd lode
-cargo build -p lode-cli
-./target/debug/lode --help
+cargo build --release -p lode-cli
 ```
 
-### System requirements
+> **Windows (GNU toolchain):** ensure `C:\msys64\ucrt64\bin` is in `PATH` when building with `stable-x86_64-pc-windows-gnu` (or use `stable-x86_64-pc-windows-msvc` with VS Build Tools).
 
-- Rust toolchain (`stable-x86_64-pc-windows-gnu` or MSVC on Windows)
-- MSYS2 ucrt64 (`C:\msys64\ucrt64\bin` in PATH) on Windows for native deps, or use MSVC toolchain
-
-## Quick start
+## Quick Start
 
 ```bash
-# Initialize lode with defaults
+# Initialize global defaults
 lode setup --defaults
 
-# Create a new project
+# Scaffold a new project
 lode init my-project --profile core/bare
-
-# Enter the project and check its health
 cd my-project
+
+# Run convention checks, secret scan, and health audit
+lode check
+lode scan secrets
 lode health
 ```
 
-## Common workflows
+## Key Workflows (v0.2.0)
 
+### Diagnostics, SARIF & Journaled Fixes
 ```bash
-# Project health & diagnostics
-lode health          # Run health audit
-lode doctor          # System diagnostics
-lode scan secrets    # Scan for leaked secrets
-
-# Code quality
-lode check           # Convention compliance check
-lode lint            # Run clippy
-lode fmt             # Format code
-
-# Git automation
-lode git branch feat add-login
-lode git commit "feat: add login page"
-lode git tag 0.1.0 --push
-lode git changelog
-
-# Environment
-lode env check
-lode env add DATABASE_URL --secret
-
-# Time tracking
-lode time today
-lode time report
-
-# Packages
-lode pkg list
-lode pkg outdated
-lode pkg audit
-
-# Daemon
-lode daemon start
-lode daemon status
-
-# TUI dashboard
-lode serve
-
-# MCP / LSP servers
-lode mcp --list-tools
-lode lsp --stdio
-
-# Export / Import
-lode export --out project.lodepack
-lode import project.lodepack
+lode check --format sarif          # Emit SARIF 2.1.0 report
+lode scan secrets --no-cache       # Force fresh scan (covers .env / gitignored files)
+lode fix                           # Apply convention fixes via write-ahead journal
+lode undo                          # Roll back the last journaled transaction
+lode journal list                  # Inspect recorded transactions
 ```
 
-## All commands
+### Unified Packs & Layered Config
+```bash
+lode pack lint                     # Validate lode-pack.toml manifest and params
+lode pack test                     # Run golden fixture tests for a pack
+lode pack apply ./my-pack --dry-run
+lode config show --origin          # Show every config key and which layer set it
+```
 
-| Command | Description |
+### Built-in IDE & Agent Protocols
+```bash
+lode lsp --stdio                   # Start LODE LSP server (diagnostics + code actions)
+lode mcp --stdio                   # Start LODE MCP server (tools, resources, prompts)
+lode mcp --list-tools              # List available MCP tools
+lode serve                         # Launch the 7-pane TUI dashboard
+```
+
+### Git, Environment, Packages & Daemon
+```bash
+lode git branch feat add-login
+lode git commit "feat: add login page"
+lode env check
+lode pkg audit
+lode daemon start
+```
+
+## Exit Codes
+
+| Code | Meaning |
 |---|---|
-| `setup` | Initialize lode defaults |
-| `init` / `new` | Create a new project |
-| `add` | Add a component to the project |
-| `sync` | Sync config/templates/agent/metrics |
-| `info` | Show project information |
-| `config` | Configuration management |
-| `template` | Template library management |
-| `profile` | Profile management |
-| `recipe` | Task recipe management |
-| `snippet` | Code snippet management |
-| `commands` | Custom command macros |
-| `plugin` | Plugin system |
-| `mcp` | MCP protocol server |
-| `lsp` | LSP protocol server |
-| `agent` | AI agent file generation |
-| `task` | Track current work task |
-| `dev` / `build` / `test` / `fmt` / `lint` | Workflow commands |
-| `check` / `fix` / `rename` | Convention tools |
-| `rules` | Convention rules management |
-| `sign` / `stamp` | File signatures & headers |
-| `verify` / `clean` / `fresh` / `ship` | Project lifecycle |
-| `release` | Version release management |
-| `health` / `audit` | Project health audit |
-| `explain` | Explain a concept |
-| `doctor` | System diagnostics |
-| `scan` | Scan for secrets/foreign code |
-| `git` | Git workflow automation |
-| `hooks` | Git hooks management |
-| `env` | Environment variable management |
-| `license` | License management |
-| `projects` | Project registry |
-| `toolchain` | Runtime toolchain management |
-| `pkg` | Package management |
-| `time` | Time tracking |
-| `metrics` | Project metrics |
-| `workspace` | Multi-crate workspace management |
-| `daemon` | Background file watcher daemon |
-| `log` | Log management |
-| `export` / `import` | LodePack archive |
-| `serve` | TUI dashboard mode |
-| `self` | Self-management |
-| `upgrade` | Self-upgrade |
-| `completions` | Shell completions |
-| `version` | Show version |
-
-Use `lode <command> --help` for detailed options.
+| `0` | Success / clean |
+| `1` | General error |
+| `2` | Convention violations found |
+| `4` | Target already initialized / exists |
+| `6` | Config schema mismatch |
+| `7` | Secret or vulnerability findings |
 
 ## Configuration
 
-Configuration is stored at `~/.lode/config.toml` and merged with project-level `.lode/project.toml`. See [docs/](https://github.com/manojpisini/lode/tree/main/docs) for the full configuration reference.
+Global configuration lives at `~/.lode/config.toml` and merges with project-level `.lode/project.toml`. Run `lode config show --origin` to inspect effective values and their source layer.
 
-## Related crates
+## Editor Extensions
 
-- [lode-core](https://crates.io/crates/lode-core) — Core library (config, diagnostics, journal, packs, MCP/LSP handlers)
-- [lode-daemon](https://crates.io/crates/lode-daemon) — File watcher daemon with IPC
+- **VS Code**: `extensions/vscode-lode`
+- **Neovim**: `extensions/lode.nvim`
+- **Zed**: `extensions/zed-lode`
 
-## Extensions
+## Related Crates
 
-- [vscode-lode](https://github.com/manojpisini/lode/tree/main/extensions/vscode-lode) — VS Code extension
-- [lode.nvim](https://github.com/manojpisini/lode/tree/main/extensions/lode.nvim) — Neovim plugin
-- [zed-lode](https://github.com/manojpisini/lode/tree/main/extensions/zed-lode) — Zed extension (WASM)
+- [**lode-core**](https://crates.io/crates/lode-core) — Pure synchronous core library
+- [**lode-daemon**](https://crates.io/crates/lode-daemon) — Optional background file watcher daemon
+
+> **Note:** `lode-mcp`, `lode-lsp`, and `lode-tui` were consolidated into `lode-cli` (`lode mcp`, `lode lsp`, `lode serve`) and `lode-core` in `v0.2.0` and are deprecated.
 
 ## License
 
