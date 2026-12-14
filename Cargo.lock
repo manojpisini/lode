@@ -721,7 +721,7 @@ dependencies = [
 
 [[package]]
 name = "lode-cli"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "assert_cmd",
  "camino",
@@ -739,7 +739,7 @@ dependencies = [
 
 [[package]]
 name = "lode-core"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "aes-gcm",
  "aho-corasick",
@@ -759,7 +759,7 @@ dependencies = [
 
 [[package]]
 name = "lode-daemon"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "camino",
  "clap",

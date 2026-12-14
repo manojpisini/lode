@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.3 — 2026-12-14
+
+### Changed
+
+- Republished `lode-core`, `lode-daemon`, and `lode-cli` at `v0.2.3` in dependency order
+
 ## v0.2.2 — 2026-12-14
 
 ### Documentation

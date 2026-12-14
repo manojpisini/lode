@@ -14,7 +14,7 @@ resolver = "2"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/manojpisini/lode"
-version = "0.2.2"
+version = "0.2.3"
 authors = ["lode-rs contributors"]
 
 [workspace.dependencies]
