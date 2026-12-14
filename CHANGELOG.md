@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.2.0 — 2026-12-14
+
+### Added
+
+- **Per-project diagnostics cache (`DiagCache`)**: content-hash (`blake3`) and `(size, mtime)` memoization with racy-timestamp guard, rule-set digest keying, and `--no-cache` bypass
+- **Unified `Finding` / `Report` / SARIF 2.1.0**: shared diagnostics model across CLI, LSP, MCP, and TUI with line-independent fingerprints, `Redacted` evidence type, inline `lode-ignore` suppressions with expiry, and `expect`-digest fixes
+- **Write-ahead journal & `lode undo`**: pre-image backups in `.lode/journal/` with crash recovery, conflict detection, and `lode journal` management
+- **Unified Pack model (`lode-pack.toml`)**: consolidates templates, archetypes, bundles, recipes, snippets, and packs with typed parameters, `--dry-run` diffs, capability manifests, `pack lint`, and `pack test`
+- **Aho-Corasick secret prefilter**: fast prefix prefiltering ahead of secret regexes with canary-secret leak tests
+
+### Changed
+
+- **3-crate architecture**: consolidated `lode-mcp`, `lode-lsp`, and `lode-tui` into `lode-core`, `lode-daemon`, and `lode-cli` (`lode mcp`, `lode lsp`, `lode serve`)
+- **Feature flags**: added `tui`, `mcp`, `lsp`, `daemon-client`, and `full` feature gates on `lode-cli` and per-subsystem features on `lode-core`
+- **Release profile**: enabled `lto = "fat"`, `codegen-units = 1`, `strip = true`, and `panic = "abort"`
+- **Editor extensions**: upgraded `vscode-lode`, `lode.nvim`, and `zed-lode` for `lode lsp` / `lode mcp`
+
+### Security
+
+- Updated `tokio` (`1.54.2`), `serde_json` (`1.0.157`), `serde` (`1.0.230`), and `pin-project-lite` (`0.2.19`) to resolve `RUSTSEC-2026-0386`, `RUSTSEC-2026-0649`, `RUSTSEC-2026-0650`, and `RUSTSEC-2026-0659`
+
 ## v0.1.1 — 2026-07-17
 
 ### Added
