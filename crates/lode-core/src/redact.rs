@@ -1,3 +1,9 @@
+//! Output-boundary secret redaction.
+//!
+//! [`redact()`] and [`redact_findings()`] mask sensitive tokens, keys, and
+//! credential assignments before text is written to logs, metrics, caches,
+//! CLI output, or MCP/LSP responses.
+
 use crate::secrets::SecretFinding;
 
 pub fn redact(input: &str) -> String {

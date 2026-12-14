@@ -1,3 +1,16 @@
+//! Unified diagnostics engine and SARIF 2.1.0 reporting.
+//!
+//! Defines [`Finding`], [`DiagReport`], [`Check`], [`Fix`], [`Edit`], and
+//! [`Evidence::Redacted`], replacing legacy per-tool report types with a
+//! single schema that feeds CLI output, JSON, SARIF 2.1.0, LSP diagnostics
+//! and code actions, MCP tool results, and the TUI.
+//!
+//! - **Line-independent fingerprints** survive edits above a finding.
+//! - **Type-safe redaction** (`Evidence::Redacted`) prevents secret leaks at
+//!   compile time.
+//! - **Inline suppressions** (`lode-ignore: <rule> -- <reason> [until=YYYY-MM-DD]`)
+//!   require a reason and honor expiration dates.
+
 #![deny(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};

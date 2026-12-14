@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.2 — 2026-12-14
+
+### Documentation
+
+- **docs.rs**: added enterprise-grade crate-level architecture, trust-boundary invariants, subsystem index, feature-flag tables, exit-code reference, compiling doctests, and module-level rustdocs across `lode-core` and `lode-daemon`
+
 ## v0.2.1 — 2026-12-14
 
 ### Documentation & Extensions

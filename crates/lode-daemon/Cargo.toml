@@ -10,7 +10,7 @@ readme = "README.md"
 authors.workspace = true
 
 [dependencies]
-lode-core = { path = "../lode-core", version = "0.2.1" }
+lode-core = { path = "../lode-core", version = "0.2.2" }
 serde.workspace = true
 serde_json.workspace = true
 camino.workspace = true

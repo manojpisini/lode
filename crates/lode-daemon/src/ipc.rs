@@ -1,3 +1,9 @@
+//! Authenticated local IPC server for `lode-daemon`.
+//!
+//! Serves JSON-framed control and status requests over Unix domain sockets or
+//! TCP loopback (with a 32-byte per-session token) so `lode` CLI invocations can
+//! query or control the running daemon.
+
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

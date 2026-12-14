@@ -1,3 +1,10 @@
+//! Per-project incremental diagnostics cache.
+//!
+//! [`DiagCache`] stores file identity memos (`size`, `mtime_ns`, `blake3`) and
+//! cached check verdicts keyed by `(check_id, check_version, rule_set_digest,
+//! config_digest, content_hash)`. Includes a racy-timestamp guard so edits
+//! within coarse filesystem mtime windows are rehashed safely.
+
 #![deny(unsafe_code)]
 
 use std::collections::BTreeMap;

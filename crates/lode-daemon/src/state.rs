@@ -1,3 +1,8 @@
+//! Persistent daemon state and watcher registry.
+//!
+//! Stores watched roots, counters, and runtime metadata using
+//! [`lode_core::ValidatedRoot`] for safe persistence and recovery.
+
 use std::path::Path;
 use std::time::SystemTime;
 

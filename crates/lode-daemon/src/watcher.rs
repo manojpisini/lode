@@ -1,3 +1,9 @@
+//! Debounced filesystem watcher built on `notify`.
+//!
+//! Monitors registered workspace roots for create, modify, rename, and delete
+//! events, batching rapid bursts within a configurable debounce window
+//! (default `150ms`) and recording recent events in a bounded ring buffer.
+
 use std::path::PathBuf;
 use std::time::Duration;
 

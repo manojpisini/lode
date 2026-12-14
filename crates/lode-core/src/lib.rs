@@ -1,22 +1,152 @@
-//! Core library for [**LODE**](https://github.com/manojpisini/lode) — a lean,
-//! local-first, single-binary developer platform.
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
+//! # lode-core
 //!
-//! `lode-core` is a pure synchronous library (no async runtime) organized around:
+//! Core synchronous library for [**LODE**](https://github.com/manojpisini/lode) —
+//! a lean, local-first, single-binary developer platform.
 //!
-//! - **Trust boundary**: [`fs_safety::ValidatedRoot`] (path-traversal/symlink
-//!   guards and atomic writes), [`process::Process`] (validated child-process
-//!   execution), and [`mod@redact`] (output-boundary secret redaction).
-//! - **Unified diagnostics & caching**: [`diagnostics`] (`Finding`, `Report`,
-//!   `Check`, inline `lode-ignore` suppressions, SARIF 2.1.0) and
-//!   [`diag_cache::DiagCache`] (per-project BLAKE3 + mtime incremental cache).
-//! - **Transactional mutations**: [`journal`] (write-ahead plans, pre-image
-//!   backups, digest-verified crash recovery, and `undo`).
-//! - **Unified packs**: [`pack`] (`lode-pack.toml` manifest, typed parameters,
-//!   dry-run diffs, capability declarations, and pack lint/test).
-//! - **Protocol handlers**: [`protocol::mcp`] and [`protocol::lsp`]
-//!   (transport-agnostic MCP and LSP logic shared with `lode-cli`).
-//! - **Developer workflows**: [`convention`], [`secrets`], [`scaffold`],
-//!   [`git`], [`mod@env`], [`pkg`], [`agent`], [`install`], [`sandbox`], and [`secret_broker`].
+//! `lode-core` contains **zero async runtime dependencies** and serves as the
+//! single source of truth shared by `lode-cli` (CLI, TUI, MCP/LSP stdio
+//! transports) and `lode-daemon` (optional `tokio` + `notify` file watcher).
+//!
+//! ## Architecture
+//!
+//! ```text
+//! ┌──────────────────────────┐        ┌──────────────────────────┐
+//! │         lode-cli         │        │       lode-daemon        │
+//! │  CLI · TUI · MCP · LSP   │        │  tokio · notify · IPC    │
+//! └────────────┬─────────────┘        └────────────┬─────────────┘
+//!              │                                   │
+//!              └─────────────────┬─────────────────┘
+//!                                ▼
+//! ┌──────────────────────────────────────────────────────────────┐
+//! │                          lode-core                           │
+//! │  Trust Boundary: ValidatedRoot · Process · redact            │
+//! │  Diagnostics:    Finding · Report · DiagCache · SARIF 2.1.0  │
+//! │  Mutations:      journal (write-ahead plans + undo)          │
+//! │  Extensions:     pack (lode-pack.toml) · protocol (MCP/LSP)  │
+//! │  Workflows:      convention · secrets · scaffold · git · env │
+//! └──────────────────────────────────────────────────────────────┘
+//! ```
+//!
+//! ## Security & Trust Boundary
+//!
+//! Every repository file, template, configuration, hook, plugin manifest, and
+//! MCP/LSP payload is treated as **untrusted input**:
+//!
+//! - **Filesystem isolation ([`fs_safety::ValidatedRoot`])**: Canonicalizes
+//!   every target path, rejects `..` traversal and symlinks that escape the
+//!   workspace root, and performs atomic writes (`ReplaceFileW` on Windows,
+//!   `rename` on Unix).
+//! - **Subprocess validation ([`process::Process`])**: Rejects empty binary
+//!   names, path separators in command names, and shell metacharacters.
+//! - **Secret redaction ([`mod@redact`], [`diagnostics::Evidence::Redacted`])**:
+//!   Secret findings cannot construct plaintext evidence variants, and output
+//!   boundaries run [`redact()`] before emitting logs, JSON, SARIF, or MCP/LSP
+//!   responses.
+//! - **`unsafe` policy**: `#![deny(unsafe_code)]` is enforced across all
+//!   modules except the single `ReplaceFileW` FFI call in [`fs_safety`].
+//!
+//! ## Subsystem Guide
+//!
+//! | Module | Purpose |
+//! |---|---|
+//! | [`fs_safety`] | Root-jailed path resolution and atomic file replacement |
+//! | [`process`] | Validated child-process builder and execution |
+//! | [`mod@redact`] | Output-boundary secret redaction |
+//! | [`diagnostics`] | Unified `Finding` / `Report` / `Check`, `lode-ignore`, SARIF 2.1.0 |
+//! | [`diag_cache`] | Per-project `(size, mtime, blake3)` incremental cache |
+//! | [`journal`] | Write-ahead plans, pre-image backups, crash recovery, `undo` |
+//! | [`pack`] | Unified `lode-pack.toml` manifest, typed params, dry-run diffs |
+//! | [`protocol`] | Transport-agnostic MCP and LSP protocol handlers |
+//! | [`convention`] | File/directory naming rules, `.gitignore`-aware walks, fixes |
+//! | [`secrets`] | Aho-Corasick + regex secret scanner (including `.env`) |
+//! | [`error`] | [`LodeError`], [`Result`], and CLI [`ExitCode`] mapping |
+//! | [`scaffold`] | Project initialization (`init`, `sync`, `add`) |
+//! | [`git`] | Conventional commits, branch helpers, hooks, changelogs |
+//! | [`mod@env`] | `.env` lockfiles and drift detection |
+//! | [`pkg`] | Package manager detection, audit, outdated, and updates |
+//! | [`agent`] | Token-budgeted context compiler and agent policy generation |
+//! | [`install`] | Plugin installation with capability gates and receipts |
+//! | [`sandbox`] | Scoped execution policy constraints |
+//! | [`secret_broker`] | AES-256-GCM encrypted secret vault (`vault` feature) |
+//!
+//! ## Cargo Feature Flags
+//!
+//! All features are enabled by default. Disable defaults for a minimal build:
+//!
+//! ```toml
+//! [dependencies]
+//! lode-core = { version = "0.2", default-features = false, features = ["conventions", "secrets", "pack"] }
+//! ```
+//!
+//! | Feature | Default | Subsystem |
+//! |---|---|---|
+//! | `conventions` | yes | Naming rules, convention checks, and auto-fixes |
+//! | `secrets` | yes | Secret scanner, baselines, and redaction |
+//! | `scaffold` | yes | Project scaffolding (`init`, `sync`, `add`) |
+//! | `pack` | yes | Unified `lode-pack.toml` packs |
+//! | `vault` | yes | AES-256-GCM secret vault (`aes-gcm`, `getrandom`) |
+//! | `git` | yes | Git workflow automation |
+//! | `pkg` | yes | Package manager overlays |
+//! | `agent` | yes | AI agent context & policy tools |
+//! | `plugins` | yes | Subprocess plugin capability gates |
+//! | `sandbox` | yes | Execution sandbox constraints |
+//!
+//! ## Quick Start
+//!
+//! ### Scan for secrets and emit SARIF 2.1.0
+//!
+//! ```rust,no_run
+//! use camino::Utf8Path;
+//! use lode_core::scan_secrets_report;
+//!
+//! fn main() -> lode_core::Result<()> {
+//!     let report = scan_secrets_report(Utf8Path::new("."))?;
+//!     let sarif = report.to_sarif()?;
+//!     println!("{sarif}");
+//!     Ok(())
+//! }
+//! ```
+//!
+//! ### Jail file writes with `ValidatedRoot`
+//!
+//! ```rust,no_run
+//! use lode_core::ValidatedRoot;
+//!
+//! fn main() -> lode_core::Result<()> {
+//!     let root = ValidatedRoot::new(".")?;
+//!     root.write_atomic("notes/hello.txt", b"hello lode\n")?;
+//!     Ok(())
+//! }
+//! ```
+//!
+//! ### Validate child processes with `Process`
+//!
+//! ```rust,no_run
+//! use lode_core::Process;
+//!
+//! fn main() -> lode_core::Result<()> {
+//!     let mut proc = Process::new("git")?;
+//!     let out = proc.args(["status"]).current_dir(".").output()?;
+//!     assert!(out.status.success());
+//!     Ok(())
+//! }
+//! ```
+//!
+//! ## Error Handling & Exit Codes
+//!
+//! Fallible operations return [`error::Result<T>`] (`std::result::Result<T, LodeError>`).
+//! [`LodeError`] maps deterministically to [`ExitCode`]:
+//!
+//! | Exit Code | Variant | Meaning |
+//! |---|---|---|
+//! | `0` | [`ExitCode::Ok`] | Clean / success |
+//! | `1` | [`ExitCode::Error`] | I/O, parse, or general error |
+//! | `2` | [`ExitCode::Violations`] | Convention violations found |
+//! | `4` | [`ExitCode::Exists`] | Target already initialized |
+//! | `6` | [`ExitCode::Schema`] | Config schema version mismatch |
+//! | `7` | [`ExitCode::VulnOrSecret`] | Secret or vulnerability findings |
 
 // Note: #![deny(unsafe_code)] is intentionally omitted because
 // fs_safety.rs contains unsafe ReplaceFileW for atomic Windows replacements.

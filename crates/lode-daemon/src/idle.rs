@@ -1,3 +1,8 @@
+//! Configurable idle watchdog for automatic daemon shutdown.
+//!
+//! Tracks IPC and filesystem activity and signals clean shutdown after the
+//! configured inactivity window elapses (default `300s`).
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};

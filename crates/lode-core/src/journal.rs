@@ -1,3 +1,14 @@
+//! Write-ahead mutation journal and `undo` engine.
+//!
+//! Multi-file operations (`fix`, `pack apply`, `undo`) plan all writes,
+//! renames, and deletes upfront, detect collisions/cycles/case-only renames
+//! on Windows before mutating anything, save pre-image backups under
+//! `.lode/journal/`, and apply changes atomically.
+//!
+//! Crash recovery inspects real file digests rather than log markers alone,
+//! rolling forward if every op is already applied or rolling back without
+//! overwriting files modified externally since the crash.
+
 #![deny(unsafe_code)]
 
 use std::collections::BTreeSet;

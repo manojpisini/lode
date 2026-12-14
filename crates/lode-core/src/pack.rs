@@ -1,3 +1,10 @@
+//! Unified extension and template manifest (`lode-pack.toml`).
+//!
+//! Consolidates templates, archetypes, template bundles, recipes, snippets,
+//! and LodePacks into a single manifest format with typed parameters,
+//! conditional prompts, declared capability gates, `--dry-run` unified diffs,
+//! `pack lint`, and `pack test` golden-fixture verification.
+
 #![deny(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};

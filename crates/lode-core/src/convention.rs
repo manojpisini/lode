@@ -1,3 +1,9 @@
+//! File and directory naming convention checks and journaled auto-fixes.
+//!
+//! Walks the project tree respecting `.gitignore` (while skipping `.lode/`
+//! internal directories), evaluates configured naming and structure rules,
+//! and plans collision-free renames via [`journal`](crate::journal).
+
 use std::collections::{BTreeSet, HashMap};
 use std::{fs, path::PathBuf};
 

@@ -1,3 +1,8 @@
+//! Filesystem event handlers for `lode-daemon`.
+//!
+//! Dispatches debounced file-change events to signature stamping and
+//! diagnostic checks in `lode-core`.
+
 use std::{
     fs,
     path::{Path, PathBuf},

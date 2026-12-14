@@ -1,3 +1,10 @@
+//! High-speed secret scanner with Aho-Corasick prefix prefiltering.
+//!
+//! Scans project files — intentionally including gitignored files such as
+//! `.env` unless opted out — using a combined [`aho_corasick::AhoCorasick`]
+//! prefix filter ahead of regex validators. Emits redacted findings and
+//! unified [`DiagReport`] / SARIF 2.1.0 output.
+
 use std::io::{BufRead, BufReader};
 use std::sync::LazyLock;
 use std::{fs, path::PathBuf};

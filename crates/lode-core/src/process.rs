@@ -1,3 +1,9 @@
+//! Validated child-process execution.
+//!
+//! [`Process`] wraps `std::process::Command` behind strict input validation:
+//! empty binary names, path separators in executable names, and shell
+//! metacharacters are rejected before any process is spawned.
+
 use std::{
     ffi::OsStr,
     path::{Path, PathBuf},

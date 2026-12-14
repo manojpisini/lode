@@ -1,3 +1,11 @@
+//! Root-jailed filesystem access and atomic file replacement.
+//!
+//! [`ValidatedRoot`] is the primary filesystem trust boundary in LODE. Every
+//! path operation resolves relative to a canonicalized root directory, rejects
+//! `..` traversal and symlinks that escape the root, and writes through
+//! temporary files in the target directory using atomic replacement
+//! (`ReplaceFileW` on Windows, `rename` on Unix).
+
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};

@@ -1,3 +1,9 @@
+//! Unified error types and deterministic CLI exit codes.
+//!
+//! [`LodeError`] is the single error enum used across `lode-core`,
+//! `lode-daemon`, and `lode-cli`. [`ExitCode`] maps each error category to a
+//! stable process exit status.
+
 use std::path::PathBuf;
 
 use thiserror::Error;
