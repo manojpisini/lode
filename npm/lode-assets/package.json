@@ -1,11 +1,26 @@
 {
   "name": "lode-assets",
-  "version": "0.1.1",
-  "description": "Thin npx shim for lode assets commands",
+  "version": "0.2.3",
+  "description": "Cross-platform CLI & npx wrapper for LODE assets, packs, doctor diagnostics, and binary auto-discovery",
   "bin": {
     "lode-assets": "bin/lode-assets.js"
   },
+  "files": [
+    "bin/",
+    "README.md"
+  ],
+  "keywords": [
+    "lode",
+    "assets",
+    "templates",
+    "packs",
+    "cli"
+  ],
   "license": "MIT",
+  "homepage": "https://github.com/manojpisini/lode#readme",
+  "bugs": {
+    "url": "https://github.com/manojpisini/lode/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/manojpisini/lode.git"

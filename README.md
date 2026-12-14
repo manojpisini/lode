@@ -8,13 +8,17 @@
 **LODE** — an all-in-one local developer tool, written in Rust.  
 Manage projects, track time, scan secrets, enforce conventions, run daemons, serve MCP/LSP protocols, manage plugins and packages, automate git workflows, manage template bundles, and export/import portable LodePacks.
 
+> **Tooling policy:**
+> - **Architecture:** Strictly one-way dependencies — `lode-cli → lode-core` and `lode-daemon → lode-core`. Neither `lode-cli` nor `lode-daemon` depends on the other, and `lode-core` is pure synchronous Rust (zero async runtime).
+> - **Python (`uv` only):** All Python tooling, virtual environments, dependency resolution, and script execution in LODE workflows strictly use **`uv`** (`uv sync`, `uv run`, `uv pip`) — never raw `pip` or `python -m venv`.
+
 ## Crates.io packages
 
 | Crate | Version | Description |
 |---|---|---|
-| [lode-cli](https://crates.io/crates/lode-cli) | [![crates.io](https://img.shields.io/crates/v/lode-cli.svg)](https://crates.io/crates/lode-cli) | Single `lode` binary: CLI, TUI (`tui` feature), MCP (`lode mcp`), LSP (`lode lsp`) |
-| [lode-core](https://crates.io/crates/lode-core) | [![crates.io](https://img.shields.io/crates/v/lode-core.svg)](https://crates.io/crates/lode-core) | Core library: config, rules, diagnostics, journal, packs, secrets, protocol handlers |
-| [lode-daemon](https://crates.io/crates/lode-daemon) | [![crates.io](https://img.shields.io/crates/v/lode-daemon.svg)](https://crates.io/crates/lode-daemon) | Background file watcher with token-authenticated IPC |
+| [lode-cli](https://crates.io/crates/lode-cli) | [![crates.io](https://img.shields.io/crates/v/lode-cli.svg)](https://crates.io/crates/lode-cli) | Single `lode` binary: CLI, TUI (`tui` feature), MCP (`lode mcp`), LSP (`lode lsp`) — depends on `lode-core` |
+| [lode-core](https://crates.io/crates/lode-core) | [![crates.io](https://img.shields.io/crates/v/lode-core.svg)](https://crates.io/crates/lode-core) | Pure synchronous core library: trust boundary, config, rules, diagnostics, journal, packs, secrets, protocol handlers |
+| [lode-daemon](https://crates.io/crates/lode-daemon) | [![crates.io](https://img.shields.io/crates/v/lode-daemon.svg)](https://crates.io/crates/lode-daemon) | Optional background file watcher with token-authenticated IPC — depends on `lode-core` |
 
 ## Installation
 
@@ -36,7 +40,17 @@ cargo build -p lode-cli
 ### Requirements
 
 - **Rust toolchain** (`stable-x86_64-pc-windows-gnu` or MSVC)
-- **Windows**: MSYS2 ucrt64 (`C:\msys64\ucrt64\bin` in PATH) for native deps, or use MSVC toolchain
+- **`uv`** (strictly required for any Python-based project/package/script workflows)
+- **Windows (GNU toolchain)**: MSYS2 ucrt64 (`C:\msys64\ucrt64\bin` in `PATH`) for native deps, or use MSVC toolchain
+
+### Windows GNU & custom `dlltool-stub`
+
+When building with `stable-x86_64-pc-windows-gnu` without MSYS2's `dlltool.exe` on `PATH`, you can use the custom [`tools/dlltool-stub`](tools/dlltool-stub/README.md) helper. It resolves required Windows GNU import libraries (`.a` files) directly from your Rust toolchain directory and copies them to the linker output path (failing loudly if any import library is missing, never creating empty dummy archives):
+
+```powershell
+rustc tools/dlltool-stub/src/main.rs -O -o dlltool.exe
+# Place dlltool.exe on PATH
+```
 
 ## Quick start
 
@@ -74,7 +88,9 @@ lode serve
 
 ## Documentation
 
-See [docs/](docs/index.md) for architecture, guides, operations, and reference documentation.
+- **API & Crate Docs**: [docs.rs/lode-core](https://docs.rs/lode-core/latest/lode_core/) · [docs.rs/lode-daemon](https://docs.rs/lode-daemon/latest/lode_daemon/)
+- **CLI Help**: run `lode <command> --help` or `lode explain <topic>`
+- **Asset Shim (`npm/lode-assets`)**: see [npm/lode-assets/README.md](npm/lode-assets/README.md) for `npx lode-assets` usage
 
 ## Build
 
@@ -161,4 +177,4 @@ MIT
 
 ## Configuration
 
-See [docs/reference/config.md](docs/reference/config.md) for the full configuration reference with all 30+ sections.
+Global configuration lives at `~/.lode/config.toml` and merges with project-level `.lode/project.toml`. Run `lode config show --origin` to inspect effective values and their source layer.
